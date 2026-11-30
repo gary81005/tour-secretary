@@ -14,6 +14,53 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          cache_creation_tokens: number
+          cache_read_tokens: number
+          created_at: string
+          feature: Database["public"]["Enums"]["ai_feature"]
+          id: string
+          input_tokens: number
+          model: string
+          output_tokens: number
+          trip_id: string | null
+          user_id: string
+        }
+        Insert: {
+          cache_creation_tokens?: number
+          cache_read_tokens?: number
+          created_at?: string
+          feature: Database["public"]["Enums"]["ai_feature"]
+          id?: string
+          input_tokens: number
+          model: string
+          output_tokens: number
+          trip_id?: string | null
+          user_id: string
+        }
+        Update: {
+          cache_creation_tokens?: number
+          cache_read_tokens?: number
+          created_at?: string
+          feature?: Database["public"]["Enums"]["ai_feature"]
+          id?: string
+          input_tokens?: number
+          model?: string
+          output_tokens?: number
+          trip_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       days: {
         Row: {
           city: string | null
@@ -615,6 +662,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_usage_today: { Args: never; Returns: number }
       apply_trip_adjustment: {
         Args: { p_plan: Json; p_trip_id: string }
         Returns: string
@@ -666,6 +714,18 @@ export type Database = {
       }
       leave_trip: { Args: { p_trip_id: string }; Returns: undefined }
       purge_deleted_rows: { Args: never; Returns: undefined }
+      record_ai_usage: {
+        Args: {
+          p_cache_creation_tokens?: number
+          p_cache_read_tokens?: number
+          p_feature: Database["public"]["Enums"]["ai_feature"]
+          p_input_tokens: number
+          p_model: string
+          p_output_tokens: number
+          p_trip_id: string
+        }
+        Returns: undefined
+      }
       remove_trip_member: {
         Args: { p_reset_invite?: boolean; p_trip_id: string; p_user_id: string }
         Returns: undefined
@@ -715,6 +775,7 @@ export type Database = {
       }
     }
     Enums: {
+      ai_feature: "import" | "adjustment"
       item_category:
         | "sightseeing"
         | "meal"
@@ -867,6 +928,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      ai_feature: ["import", "adjustment"],
       item_category: [
         "sightseeing",
         "meal",
