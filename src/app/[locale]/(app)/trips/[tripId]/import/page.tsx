@@ -3,11 +3,15 @@ import { useTranslations } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { getAiRemaining } from '@/data/ai';
 import { getImportTarget } from '@/data/imports';
 import { isTripOwner } from '@/data/members';
 import { ImportIntoTrip } from './_components/import-into-trip';
 
 type Props = PageProps<'/[locale]/trips/[tripId]/import'>;
+
+// 頁面上的 Server Action 最長執行時間（秒）：AI 解讀可能要一兩分鐘，逾時會再試一次（services/ai/generate.ts）。
+export const maxDuration = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('import.intoTrip');
@@ -31,11 +35,17 @@ export default function ImportIntoTripPage({ params }: Props) {
   );
 }
 
-// 預覽比對用的既有資料（重複資料、城市、覆蓋筆數、備案可以掛的既有項目）。
+// 預覽比對用的既有資料（重複資料、城市、覆蓋筆數、備案可以掛的既有項目），以及今天還能用幾次 AI。
 async function ImportTarget({ params }: Pick<Props, 'params'>) {
   const { tripId } = await params;
-  const [trip, isOwner] = await Promise.all([getImportTarget(tripId), isTripOwner(tripId)]);
+  const [trip, isOwner, aiRemaining] = await Promise.all([
+    getImportTarget(tripId),
+    isTripOwner(tripId),
+    getAiRemaining(),
+  ]);
   if (!trip) notFound();
 
-  return <ImportIntoTrip tripId={tripId} trip={trip} canOverwrite={isOwner} />;
+  return (
+    <ImportIntoTrip tripId={tripId} trip={trip} canOverwrite={isOwner} aiRemaining={aiRemaining} />
+  );
 }

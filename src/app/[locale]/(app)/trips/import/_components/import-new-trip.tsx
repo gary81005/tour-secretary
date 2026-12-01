@@ -6,38 +6,58 @@ import { importNewTrip, type ImportTripResult } from '@/actions/imports';
 import { TripDateRange } from '@/components/trip/trip-date-range';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import type { AiQuota } from '@/hooks/use-ai-import';
 import { useFormSubmit } from '@/hooks/use-form-submit';
 import { useRouter } from '@/i18n/navigation';
 import { formString } from '@/lib/form';
+import type { AiDraft } from '@/lib/import/ai-draft';
+import { withAiDraft, type LoadedFile } from '@/lib/import/loaded-file';
 import { planImport, type ImportTarget } from '@/lib/import/plan';
 import { buildImportPayload, importBlockers, initialSelection } from '@/lib/import/selection';
 import { DEFAULT_TIMEZONE } from '@/lib/trip/timezones';
 import { countDays } from '@/lib/trip/trip-dates';
+import { AiInterpretPanel, AiResultNote } from '../../_components/import/ai-interpret-panel';
 import { ImportFileBar } from '../../_components/import/import-file-bar';
 import { ImportFooter } from '../../_components/import/import-footer';
 import { ImportIssues } from '../../_components/import/import-issues';
 import { ImportPreview } from '../../_components/import/import-preview';
-import { XlsxFilePicker, type LoadedFile } from '../../_components/import/xlsx-file-picker';
+import { ImportSourcePicker } from '../../_components/import/import-source-picker';
 import { TimezoneField } from '../../_components/timezone-field';
 
 const NEW_TRIP: ImportTarget = { mode: 'new' };
 
-// 匯入成新行程：選檔案 → 預覽（名稱、時區、勾選與修改）→ 確認後進到行程第 1 天。
-export function ImportNewTrip() {
+// 匯入成新行程：選檔案或貼上文字 → 預覽（名稱、時區、勾選與修改）→ 確認後進到行程第 1 天。
+// aiRemaining：今天還能用幾次 AI；沒有金鑰時是 null，不顯示 AI 功能（ADR 0007 Q4）。
+export function ImportNewTrip({ aiRemaining }: { aiRemaining: number | null }) {
   const [file, setFile] = useState<LoadedFile | null>(null);
+  const [remaining, setRemaining] = useState(aiRemaining);
+  const quota: AiQuota | null =
+    remaining === null ? null : { remaining, onRemainingChange: setRemaining };
 
-  if (!file) return <XlsxFilePicker onLoad={setFile} />;
-  return <NewTripPreview file={file} onReset={() => setFile(null)} />;
+  if (!file) return <ImportSourcePicker tripId={null} quota={quota} onLoad={setFile} />;
+  return (
+    // AI 解讀後重新開始勾選：新加入的資料要依預設值勾選。
+    <NewTripPreview
+      key={file.aiResult ? 'ai' : 'file'}
+      file={file}
+      quota={quota}
+      onAiDraft={(ai, dropped) => setFile(withAiDraft(file, ai, dropped))}
+      onReset={() => setFile(null)}
+    />
+  );
 }
 
-// 預設行程名稱：檔名去掉副檔名。
-function defaultTripName(fileName: string) {
-  return Array.from(fileName.replace(/\.xlsx$/i, '').trim())
-    .slice(0, 100)
-    .join('');
-}
-
-function NewTripPreview({ file, onReset }: { file: LoadedFile; onReset: () => void }) {
+function NewTripPreview({
+  file,
+  quota,
+  onAiDraft,
+  onReset,
+}: {
+  file: LoadedFile;
+  quota: AiQuota | null;
+  onAiDraft: (ai: AiDraft, dropped: number) => void;
+  onReset: () => void;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const { draft } = file;
@@ -64,6 +84,17 @@ function NewTripPreview({ file, onReset }: { file: LoadedFile; onReset: () => vo
     <form onSubmit={handleSubmit} noValidate className='flex flex-col gap-8'>
       <ImportFileBar fileName={file.fileName} onReset={onReset} disabled={isPending} />
 
+      {file.aiSource && quota && (
+        <AiInterpretPanel
+          source={file.aiSource}
+          draft={draft}
+          tripId={null}
+          quota={quota}
+          onInterpreted={onAiDraft}
+        />
+      )}
+      {file.aiResult && <AiResultNote result={file.aiResult} />}
+
       <ImportIssues issues={draft.issues} />
 
       <section className='flex flex-col gap-5'>
@@ -84,7 +115,7 @@ function NewTripPreview({ file, onReset }: { file: LoadedFile; onReset: () => vo
           <Input
             id='name'
             name='name'
-            defaultValue={defaultTripName(file.fileName)}
+            defaultValue={file.tripName}
             maxLength={100}
             required
             className='h-11 text-base'

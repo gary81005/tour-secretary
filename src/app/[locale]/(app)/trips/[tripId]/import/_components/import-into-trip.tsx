@@ -15,17 +15,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { AiQuota } from '@/hooks/use-ai-import';
 import { useRouter } from '@/i18n/navigation';
 import type { ActionErrorKey, ActionResult } from '@/lib/form';
+import { withAiDraft, type LoadedFile } from '@/lib/import/loaded-file';
 import { planImport, type ExistingTrip, type ImportPlan } from '@/lib/import/plan';
 import { buildImportPayload, importBlockers, initialSelection } from '@/lib/import/selection';
 import type { ImportDraft } from '@/lib/import/types';
 import { countDays, localDateToUtc } from '@/lib/trip/trip-dates';
+import { AiInterpretPanel, AiResultNote } from '../../../_components/import/ai-interpret-panel';
 import { ImportFileBar } from '../../../_components/import/import-file-bar';
 import { ImportFooter } from '../../../_components/import/import-footer';
 import { ImportIssues } from '../../../_components/import/import-issues';
 import { ImportPreview } from '../../../_components/import/import-preview';
-import { XlsxFilePicker, type LoadedFile } from '../../../_components/import/xlsx-file-picker';
+import { ImportSourcePicker } from '../../../_components/import/import-source-picker';
 
 type Mode = 'append' | 'overwrite';
 
@@ -34,15 +37,28 @@ type Props = {
   trip: ExistingTrip;
   // 覆蓋與復原只有主辦人能做（ADR 0005「M5 旅伴與權限」）：旅伴只能附加，不顯示匯入方式與「復原」。
   canOverwrite: boolean;
+  // 今天還能用幾次 AI；沒有金鑰時是 null，不顯示 AI 功能（ADR 0007 Q4）。
+  aiRemaining: number | null;
 };
 
-// 匯入到既有行程（ADR 0008 Q1、Q14、Q15）：選檔案 → 選附加或覆蓋 → 預覽 → 確認（覆蓋要再確認一次）。
-// 完成後到檔案的第一個日期，提示框提供「復原」。
-export function ImportIntoTrip(props: Props) {
+// 匯入到既有行程（ADR 0008 Q1、Q14、Q15）：選檔案或貼上文字 → 選附加或覆蓋 → 預覽 →
+// 確認（覆蓋要再確認一次）。完成後到檔案的第一個日期，提示框提供「復原」。
+export function ImportIntoTrip({ aiRemaining, ...props }: Props) {
   const [file, setFile] = useState<LoadedFile | null>(null);
+  const [remaining, setRemaining] = useState(aiRemaining);
+  const quota: AiQuota | null =
+    remaining === null ? null : { remaining, onRemainingChange: setRemaining };
 
-  if (!file) return <XlsxFilePicker onLoad={setFile} />;
-  return <IntoTripPreview {...props} file={file} onReset={() => setFile(null)} />;
+  if (!file) return <ImportSourcePicker tripId={props.tripId} quota={quota} onLoad={setFile} />;
+  return (
+    <IntoTripPreview
+      {...props}
+      file={file}
+      quota={quota}
+      onFileChange={setFile}
+      onReset={() => setFile(null)}
+    />
+  );
 }
 
 function IntoTripPreview({
@@ -50,18 +66,35 @@ function IntoTripPreview({
   trip,
   canOverwrite,
   file,
+  quota,
+  onFileChange,
   onReset,
-}: Props & { file: LoadedFile; onReset: () => void }) {
+}: Omit<Props, 'aiRemaining'> & {
+  file: LoadedFile;
+  quota: AiQuota | null;
+  onFileChange: (file: LoadedFile) => void;
+  onReset: () => void;
+}) {
   const [mode, setMode] = useState<Mode>('append');
 
   return (
     <div className='flex flex-col gap-8'>
       <ImportFileBar fileName={file.fileName} onReset={onReset} />
+      {file.aiSource && quota && (
+        <AiInterpretPanel
+          source={file.aiSource}
+          draft={file.draft}
+          tripId={tripId}
+          quota={quota}
+          onInterpreted={(ai, dropped) => onFileChange(withAiDraft(file, ai, dropped))}
+        />
+      )}
+      {file.aiResult && <AiResultNote result={file.aiResult} />}
       <ImportIssues issues={file.draft.issues} />
       {canOverwrite && <ModeField value={mode} onChange={setMode} />}
-      {/* 換模式時重新開始勾選：重複資料只在附加模式預設不勾。 */}
+      {/* 換模式、AI 解讀後重新開始勾選：重複資料只在附加模式預設不勾，AI 新加入的資料也要依預設值勾選。 */}
       <ModePreview
-        key={mode}
+        key={`${mode}-${file.aiResult ? 'ai' : 'file'}`}
         mode={mode}
         tripId={tripId}
         trip={trip}

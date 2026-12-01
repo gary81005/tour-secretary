@@ -10,7 +10,38 @@
     "fileName": "檔案：{name}",
     "tooLarge": "檔案超過 5 MB。",
     "notXlsx": "請選擇 .xlsx 檔案（舊的 .xls 請先在 Excel 另存成 .xlsx）。",
-    "unreadable": "讀不到這個檔案，請確認是 Excel 的 .xlsx 格式。"
+    "unreadable": "讀不到這個檔案，請確認是 Excel 的 .xlsx 格式。",
+    "pastedText": "貼上的文字",
+    "changeText": "重新貼上"
+  },
+  "source": {
+    "label": "匯入來源",
+    "file": "選擇 xlsx",
+    "text": "貼上文字"
+  },
+  "paste": {
+    "label": "行程內容",
+    "placeholder": "貼上從 LINE、Notion 或網頁複製的行程…",
+    "description": "AI 會整理成每日行程、住宿、提醒事項、備案與旅伴限制，確認後才匯入。",
+    "count": "{count} / {max} 字",
+    "tooLong": "超過 {max} 字。請分次貼上，其餘的部分之後從行程選單的「匯入 xlsx」附加。"
+  },
+  "ai": {
+    "leftoverTitle": "有 {count} 處內容沒有匯入",
+    "leftoverDescription": "範本格式以外的內容（例如表格下方的住宿規劃、注意事項）可以交給 AI 整理成住宿、提醒事項、備案與旅伴限制，不會改動下面的每日行程。",
+    "wholeTitle": "這份檔案不是範本格式",
+    "wholeDescription": "可以交給 AI 整理成每日行程、住宿、提醒事項、備案與旅伴限制。",
+    "interpret": "用 AI 解讀",
+    "interpretWhole": "用 AI 解讀整份檔案",
+    "interpreting": "AI 解讀中，可能要一兩分鐘…",
+    "fileNote": "檔案內容會送給 Anthropic 處理。",
+    "textNote": "貼上的內容會送給 Anthropic 處理。",
+    "remaining": "今天還能用 {count} 次。",
+    "offline": "需要網路",
+    "tooLong": "要解讀的內容超過 {max} 字。請把檔案拆成幾份，其餘的部分之後從行程選單的「匯入 xlsx」附加。",
+    "done": "AI 解讀出 {count} 筆資料，標有「AI」，匯入前請逐筆確認。",
+    "dropped": "另有 {count} 筆格式不對，沒有放進預覽。",
+    "nothingFound": "AI 沒有找到可以匯入的資料。"
   },
   "template": {
     "download": "下載範本",
@@ -69,7 +100,9 @@
     "fallbackUnresolved": "找不到 {date} 的「{title}」，請選擇要掛的項目，或不匯入這筆備案。",
     "fallbackOption": "{date}・{title}",
     "fallbackOptionExisting": "{date}・{title}（行程裡的項目）",
-    "selectedCount": "{selected} / {total}"
+    "selectedCount": "{selected} / {total}",
+    "aiBadge": "AI",
+    "aiBadgeLabel": "AI 解讀出的資料"
   },
   "blockers": {
     "fileErrors": "檔案有錯誤，請修正後重新上傳。",

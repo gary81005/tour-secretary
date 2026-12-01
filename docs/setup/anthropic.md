@@ -10,14 +10,31 @@ M7 的 AI 匯入與 AI 提案使用 Anthropic API（ADR 0007）。金鑰只在�
 
 [API Keys](https://platform.claude.com/settings/keys) →「Create Key」：
 
-- Workspace：選 `tour-secretary`（**不要用 Default**，否則第 3 步的上限管不到）。
+- Workspace：選 `tour-secretary`（**不要用 Default**，否則第 4 步的上限管不到）。
 - 名稱：`tour-secretary-server`
 
-金鑰只會顯示一次，直接貼到第 4 步的位置。
+金鑰只會顯示一次，先存在密碼管理工具，買好 credits 後再貼到第 5 步的位置。
 
-## 3. 每月預算上限
+## 3. 購買 credits（預付）
 
-[Spend limits](https://platform.claude.com/settings/spend-limits) → 選 `tour-secretary` workspace → Monthly spend limit 旁的「Set limit」，建議 **US$20**。
+API 沒有免費額度或試用，新帳號的 credits 是 US$0，**沒有 credits 時所有呼叫都會失敗**。
+
+[Billing](https://platform.claude.com/settings/billing) →「Add payment method」加信用卡 → 購買 credits（最少 US$5）。
+
+- 預付制：餘額用完就停，所以餘額本身也是花費的上限。
+- **不要開自動儲值（auto-reload）**，否則餘額用完會自動扣款。
+- US$5 大約可以用 30 到 50 次（見下方「大約的費用」）。
+- 還沒買 credits 時先不要設定金鑰（第 5 步）：有金鑰時畫面會顯示 AI 按鈕，按了只會得到「AI 暫時無法使用」。
+
+### 用量等級（Evaluation tier）
+
+新組織從 Evaluation tier 開始：每分鐘的請求數與 token 數比一般等級低，用來防止濫用，隨使用紀錄自動提高，不用申請。目前的等級與上限在 Console 的 [Rate limits](https://platform.claude.com/usage/limits) 頁。
+
+這個 app 每人每天最多 20 次、一次一萬多 token，一般碰不到上限；碰到時 API 回傳 429，app 顯示「AI 暫時無法使用」，不算次數，稍後再試即可。
+
+## 4. 每月預算上限
+
+[Spend limits](https://platform.claude.com/settings/spend-limits) → 選 `tour-secretary` workspace → Monthly spend limit 旁的「Set limit」，建議 **US$20**。預付的餘額已經限制了花費；之後改成月結或開了自動儲值時，靠這個上限擋住意外的用量。
 
 - 到達上限後 API 回傳 400（`You have reached your specified API usage limits`），app 顯示「AI 暫時無法使用」，不算次數，下個月自動恢復。
 - 組織本身也有依用量等級（tier）的每月上限，到達時回傳 429，每月 1 日 00:00（UTC）重算；app 一樣顯示「AI 暫時無法使用」。
@@ -32,9 +49,9 @@ M7 的 AI 匯入與 AI 提案使用 Anthropic API（ADR 0007）。金鑰只在�
 | AI 提案（推理深度 high）  | US$0.1–0.3 |
 | AI 解讀（上限 20,000 字） | US$0.1–0.5 |
 
-每人每天最多 20 次（app 內的限制），US$20 的上限大約是 50 到 200 次。
+每人每天最多 20 次（app 內的限制），US$20 大約是 50 到 200 次。
 
-## 4. 放金鑰
+## 5. 放金鑰
 
 - 本機：`.env.local` 加上 `ANTHROPIC_API_KEY=...`。**不要加 `NEXT_PUBLIC_` 前綴**，否則金鑰會被打包進瀏覽器端程式碼。
 - Vercel：Project Settings → Environment Variables，加同名變數（Production 與 Preview）。改完要重新部署才會生效。

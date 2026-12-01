@@ -4,17 +4,15 @@ import { FileSpreadsheetIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useState, useTransition, type ChangeEvent } from 'react';
 import { FormError } from '@/components/form-error';
-import type { ImportDraft } from '@/lib/import/types';
+import { loadedXlsx, type LoadedFile } from '@/lib/import/loaded-file';
 import { DownloadTemplateButton } from './download-template-button';
 
 // 上限 5 MB（ADR 0008）：一般行程表遠小於此，避免在手機上解析過大的檔案。
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-export type LoadedFile = { draft: ImportDraft; fileName: string };
-
 type FileError = 'tooLarge' | 'notXlsx' | 'unreadable';
 
-// 選擇 xlsx → 在瀏覽器解析成 ImportDraft（檔案不上傳）。
+// 選擇 xlsx → 在瀏覽器解析成 ImportDraft（檔案不上傳），並挑出範本解析不了、可以交給 AI 的內容。
 export function XlsxFilePicker({ onLoad }: { onLoad: (file: LoadedFile) => void }) {
   const t = useTranslations('import.file');
   const inputId = useId();
@@ -38,12 +36,14 @@ export function XlsxFilePicker({ onLoad }: { onLoad: (file: LoadedFile) => void 
     startTransition(async () => {
       try {
         // 解析程式連同 exceljs 都在選了檔案之後才載入。
-        const [{ readWorkbook }, { parseWorkbook }] = await Promise.all([
+        const [{ readWorkbook }, { parseWorkbook }, { aiSourceOf }] = await Promise.all([
           import('@/lib/import/read-workbook'),
           import('@/lib/import/parse-workbook'),
+          import('@/lib/import/ai-source'),
         ]);
-        const draft = parseWorkbook(await readWorkbook(await file.arrayBuffer()));
-        onLoad({ draft, fileName: file.name });
+        const sheets = await readWorkbook(await file.arrayBuffer());
+        const draft = parseWorkbook(sheets);
+        onLoad(loadedXlsx(file.name, draft, aiSourceOf(sheets, draft)));
       } catch {
         setError('unreadable');
       }

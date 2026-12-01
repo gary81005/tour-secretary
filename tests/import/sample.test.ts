@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { aiSourceOf, MAX_AI_SOURCE_LENGTH } from '@/lib/import/ai-source';
 import { parseWorkbook } from '@/lib/import/parse-workbook';
 import { readWorkbook } from '@/lib/import/read-workbook';
 
@@ -65,5 +66,21 @@ describe('匯入範例檔', () => {
       ['warning', 'timeSlotUnrecognized', 'S4'],
       ['warning', 'rowsIgnored', 'A14'],
     ]);
+  });
+});
+
+describe('範例檔交給 AI 的內容', () => {
+  it('第 14 列以後的 4 個區塊，一格一行', async () => {
+    const buffer = readFileSync(new URL('../../docs/samples/東北秘境探險.xlsx', import.meta.url));
+    const sheets = await readWorkbook(
+      buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+    );
+    const source = aiSourceOf(sheets, parseWorkbook(sheets));
+    expect(source?.scope).toBe('leftover');
+    expect(source?.blocks).toBe(4);
+    const lines = source!.text.split('\n');
+    expect(lines[0]).toBe('工作表1!A14: 交通／預訂提醒（初版，請出發前依 2027 官方公告核對）');
+    expect(lines).toContain('工作表1!B55: 仙台威斯特酒店');
+    expect(source!.text.length).toBeLessThan(MAX_AI_SOURCE_LENGTH);
   });
 });

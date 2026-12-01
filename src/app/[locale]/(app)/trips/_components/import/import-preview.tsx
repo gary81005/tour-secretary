@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { isAiKey } from '@/lib/import/ai-draft';
 import {
   fallbackCandidates,
   type FallbackTarget,
@@ -32,7 +33,7 @@ type Props = {
   onSelectionChange: (selection: ImportSelection) => void;
 };
 
-// 匯入預覽（ADR 0008 Q9）：勾掉不要匯入的列、改時段／類別、改掛備案。文字內容不在這裡改。
+// 匯入預覽（ADR 0008 Q9、ADR 0007 Q8）：勾掉不要匯入的列、改時段／類別、改掛備案。文字內容不在這裡改。
 export function ImportPreview(props: Props) {
   const { draft } = props;
 
@@ -78,7 +79,7 @@ function Section({
   );
 }
 
-// 可以勾選的一列。不匯入的列變淡，但仍可以勾回來。
+// 可以勾選的一列。不匯入的列變淡，但仍可以勾回來。AI 解讀出的列在右上角標「AI」（ADR 0007 Q8）。
 function SelectableRow({
   rowKey,
   label,
@@ -109,6 +110,11 @@ function SelectableRow({
       <div className={cn('flex min-w-0 flex-1 flex-col gap-1.5', !included && 'opacity-50')}>
         {children}
       </div>
+      {isAiKey(rowKey) && (
+        <Badge title={t('aiBadgeLabel')} className='shrink-0'>
+          {t('aiBadge')}
+        </Badge>
+      )}
     </li>
   );
 }

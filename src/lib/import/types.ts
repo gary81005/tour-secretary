@@ -59,8 +59,8 @@ export type DraftDay = {
   city: string | null;
 };
 
-// 類別怎麼來的：時段欄的同義詞（例如「晚餐」）、關鍵字推測，或預設的「景點」。
-export type CategorySource = 'timeCell' | 'keyword' | 'default';
+// 類別怎麼來的：時段欄的同義詞（例如「晚餐」）、關鍵字推測、預設的「景點」，或 AI 解讀。
+export type CategorySource = 'timeCell' | 'keyword' | 'default' | 'ai';
 
 export type DraftItem = {
   // 「工作表!內容儲存格」，在預覽中識別這一列。

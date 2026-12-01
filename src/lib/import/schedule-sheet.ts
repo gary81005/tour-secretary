@@ -19,7 +19,7 @@ const DESCRIPTION_MAX_LENGTH = 5000;
 
 const DATE_ROW = 0;
 const CITY_ROW = 1;
-const FIRST_ITEM_ROW = 2;
+export const FIRST_ITEM_ROW = 2;
 
 type DayColumn = { date: string; col: number };
 
@@ -137,7 +137,8 @@ function readItem(
   };
 }
 
-function findFirstBlankRow(sheet: SheetData, from: number): number {
+// 項目讀到這一列之前為止；之後的內容不匯入（rowsIgnored，可以交給 AI 解讀）。
+export function findFirstBlankRow(sheet: SheetData, from: number): number {
   for (let row = from; row < sheet.rows.length; row++) {
     if (isBlankRow(sheet.rows[row])) return row;
   }

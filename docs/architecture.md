@@ -49,7 +49,24 @@
 
 - AI 只產生資料，不直接寫入行程：匯入沿用匯入預覽，調整沿用調整方案的預覽與 `apply_trip_adjustment`。
 - API 錯誤、逾時、拒絕、到達每月預算上限都回傳 `aiUnavailable`，不算次數；伺服器只記錄錯誤狀態，不記錄送出的內容。
-- 沒有 `ANTHROPIC_API_KEY` 時 `getAnthropicApiKey()` 是 null，頁面隱藏 AI 按鈕。
+- 沒有 `ANTHROPIC_API_KEY` 時 `getAnthropicApiKey()` 是 null，頁面隱藏 AI 按鈕。頁面用 `data/ai.ts` 的 `getAiRemaining()` 取得「今天還能用幾次」（null 時隱藏），呼叫後以回傳的剩餘次數更新。
+- 呼叫 AI 的 Server Action 所在的頁面要設 `export const maxDuration = 300`（一次最長 120 秒，失敗再試一次）。
+
+### AI 匯入
+
+```text
+xlsx-file-picker      readWorkbook → parseWorkbook → aiSourceOf()        瀏覽器：範本解析不了的儲存格轉成文字
+  └ 預覽頂端 AiInterpretPanel「用 AI 解讀」
+paste-text-form       貼上的文字
+  → actions/ai-import.ts               interpretImportWithAi()：送出的內容上限 20,000 字
+      → lib/ai/import-prompt.ts        提示；leftover 附上範本已解析的天與項目（scheduleSummary）
+      → generateWithAi()               schema：leftover 用 aiSupplementSchema，整份檔案與貼上的文字用 aiItinerarySchema
+      → toAiDraft()                    截斷長度、丟掉格式不對的列，key 以 AI! 開頭
+  → mergeAiDraft() / withAiDraft()     合併進預覽（標「AI」），之後和 xlsx 匯入相同（planImport → import_trip）
+```
+
+- leftover 只附加住宿、提醒事項、備案、旅伴限制，不改範本解析出的天與項目；整份檔案與貼上的文字整份換成 AI 的結果。
+- AI 沒有解讀出的類別維持 null：覆蓋模式下 null 是「不替換」，空陣列會把行程裡那一類清空。
 
 ## 錯誤怎麼顯示到畫面
 
@@ -102,7 +119,8 @@
 | 落後提醒與臨時調整               | `lib/trip/adjustments.ts`、`actions/adjustments.ts`、`[tripId]/_components/adjust/`                                               | 0009 |
 | 「現在／下一站」                 | `lib/trip/progress.ts`、`components/itinerary/now-card.tsx`                                                                       | 0010 |
 | 離線                             | `public/sw.js`、`lib/offline/`、`app/[locale]/offline/`                                                                           | 0010 |
-| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`                                                                                                         | 0007 |
+| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`、`data/ai.ts`、`hooks/use-ai-import.ts`                                                                 | 0007 |
+| AI 匯入                          | `lib/import/ai-source.ts`、`ai-draft.ts`、`loaded-file.ts`、`actions/ai-import.ts`、`trips/_components/import/ai-*.tsx`           | 0007 |
 
 ## 測試
 

@@ -2,9 +2,10 @@
 
 import { ChevronLeftIcon, WifiOffIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { TripDateRange } from '@/components/trip/trip-date-range';
 import { Button } from '@/components/ui/button';
+import { useOnline } from '@/hooks/use-online';
 import type { OfflineSnapshot } from '@/lib/offline/snapshot';
 import { OfflineConstraints, OfflineNotes, OfflineStays } from './offline-details';
 import { OfflineDay } from './offline-day';
@@ -77,11 +78,7 @@ export function OfflineTrip({
 function UpdatedAt({ fetchedAt }: { fetchedAt: string }) {
   const t = useTranslations('offline');
   const format = useFormatter();
-  const online = useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine,
-    () => true,
-  );
+  const online = useOnline();
   const time = format.dateTime(new Date(fetchedAt), {
     month: 'numeric',
     day: 'numeric',
@@ -100,13 +97,4 @@ function UpdatedAt({ fetchedAt }: { fetchedAt: string }) {
       <p className='text-muted-foreground'>{t('readOnly')}</p>
     </div>
   );
-}
-
-function subscribeOnline(onChange: () => void) {
-  window.addEventListener('online', onChange);
-  window.addEventListener('offline', onChange);
-  return () => {
-    window.removeEventListener('online', onChange);
-    window.removeEventListener('offline', onChange);
-  };
 }
