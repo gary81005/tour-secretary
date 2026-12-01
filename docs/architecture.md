@@ -35,6 +35,22 @@
 - 打勾完成、跳過、拖拉排序用 `useOptimistic` 先顯示結果，伺服器失敗時自動還原（`hooks/use-day-item-changes.ts`）。
 - 刪除是軟刪除（填 `deleted_at`），提示框可以「復原」。
 
+## 呼叫 AI
+
+```text
+按鈕（Client Component）
+  → src/actions/*.ts                   'use server'：zod 驗證、重新確認登入、組出要給 AI 的資料
+  → services/ai/generate.ts            generateWithAi()
+      → ai_usage_today()               今天還能用幾次；用完回傳 aiQuotaExceeded
+      → Anthropic API                  claude-opus-5-5，結構化輸出（zod schema），被拒絕時自動改用其他模型
+      → record_ai_usage()              成功才記一筆（只記 token 數）
+  → 回傳結果與剩餘次數                  畫面預覽，使用者確認後才走一般的寫入流程
+```
+
+- AI 只產生資料，不直接寫入行程：匯入沿用匯入預覽，調整沿用調整方案的預覽與 `apply_trip_adjustment`。
+- API 錯誤、逾時、拒絕、到達每月預算上限都回傳 `aiUnavailable`，不算次數；伺服器只記錄錯誤狀態，不記錄送出的內容。
+- 沒有 `ANTHROPIC_API_KEY` 時 `getAnthropicApiKey()` 是 null，頁面隱藏 AI 按鈕。
+
 ## 錯誤怎麼顯示到畫面
 
 | 來源        | 經過                                                                               | 翻譯                                     |
@@ -64,6 +80,7 @@
 | 好幾個分支路由共用的元件     | `src/components/`                                | `components/itinerary/item-card.tsx`       |
 | 讀取資料                     | `src/data/`                                      | `data/trips.ts`                            |
 | 寫入資料                     | `src/actions/`                                   | `actions/items.ts`                         |
+| 呼叫外部 AI（server-only）   | `src/services/ai/`                               | `services/ai/generate.ts`                  |
 | 純邏輯、zod schema、共用型別 | `src/lib/<領域>/`，測試在 `tests/<領域>/`        | `lib/trip/item-order.ts`                   |
 | 共用的 client hook           | `src/hooks/`                                     | `hooks/use-form-submit.ts`                 |
 | 資料表、RLS、RPC             | `supabase/migrations/`，測試在 `supabase/tests/` | `20261106000001_save_item.sql`             |
@@ -85,6 +102,7 @@
 | 落後提醒與臨時調整               | `lib/trip/adjustments.ts`、`actions/adjustments.ts`、`[tripId]/_components/adjust/`                                               | 0009 |
 | 「現在／下一站」                 | `lib/trip/progress.ts`、`components/itinerary/now-card.tsx`                                                                       | 0010 |
 | 離線                             | `public/sw.js`、`lib/offline/`、`app/[locale]/offline/`                                                                           | 0010 |
+| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`                                                                                                         | 0007 |
 
 ## 測試
 

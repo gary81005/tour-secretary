@@ -30,6 +30,8 @@ export type ActionErrorKey =
   | 'ownerCannotLeave'
   | 'invalidPlan'
   | 'adjustmentNotUndoable'
+  | 'aiUnavailable'
+  | 'aiQuotaExceeded'
   | 'unknown';
 
 export type ActionResult = { ok: true } | { ok: false; error: ActionErrorKey };

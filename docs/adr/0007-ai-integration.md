@@ -10,7 +10,7 @@
 
 - 直接在伺服器端用 **Anthropic SDK** 呼叫 Claude，不架 LiteLLM。
 - 需要推理的工作（規劃對話、非固定格式匯入、臨時事件提案）用 `claude-opus-5-5`；輕量工作用 `claude-haiku-5-5`（M7 沒有用到）。
-- 一律用 tool use 輸出結構化資料，不解析自由文字。
+- 一律用結構化輸出（M7 實作時從 tool use 改成 `output_config.format`，見「M7 細節」），不解析自由文字。
 - 所有 AI 呼叫集中在 `src/services/ai/`；每次呼叫寫入 `ai_usage`（使用者、行程、模型、token 數），並依此做每人每日次數限制；Anthropic Console 設定每月預算上限。
 - AI 只「提案」，使用者確認後才套用。
 
@@ -32,7 +32,7 @@ M7 做 AI 匯入與臨時事件 AI 提案；從零規劃對話拆到 M8（Q1）�
 - 每月預算上限：Console 建一個專用的 workspace，API 金鑰建在裡面，對這個 workspace 設 Monthly spend limit（`docs/setup/anthropic.md`）。
 - 實作：
   - `src/services/ai/`（`server-only`）：Anthropic client（沒有金鑰時是 null）、次數檢查與記錄、錯誤對應。由 Server Action 呼叫，用 `messages.stream().finalMessage()` 避免長時間請求逾時。
-  - 結構化輸出用 tool use（`strict: true`）。這個模型不支援強制指定工具（`tool_choice: any/tool`），用 `auto` 並在提示中要求呼叫；沒有呼叫工具或輸入不符 schema 時當作失敗、不算次數。
+  - 結構化輸出用 `output_config.format`（JSON schema 由 zod 產生，SDK 的 `betaStandardSchemaOutputFormat`）：API 保證回傳符合 schema 的 JSON，SDK 再用 zod 驗證長度等限制。原本定的 tool use（`strict: true`）因為這個模型不支援強制指定工具（`tool_choice: any/tool`），可能不呼叫工具，實作時改用結構化輸出（2026-12-01）。被拒絕、輸出被截斷、不符 schema 時當作失敗，不算次數。
   - `ai_usage`：使用者、行程（新建行程的匯入是 null）、功能（`import`／`adjustment`）、模型、輸入／輸出／快取 token 數、時間。**不存行程內容、提示與 AI 的回覆。** 使用者只能讀自己的紀錄；寫入與「今天用了幾次」由資料庫函式處理。90 天後由每天的清理排程刪除。
   - 次數在呼叫前檢查、成功後記錄；同一個人同時送出好幾個請求時，可能多用一兩次，可以接受。
 

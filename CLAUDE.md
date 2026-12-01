@@ -27,7 +27,7 @@ npm run db:test       # 用 Docker 的 Postgres 套用 migrations 再跑 supabas
 - `docs/architecture.md`：讀取與寫入的流程、錯誤與權限怎麼傳、各功能的入口檔案。改了流程或搬了檔案要同步更新。
 - `CONTEXT.md`：領域名詞表（Trip、Day、Item、TimeSlot、Place、Fallback、Stay…）。程式碼用這些名稱，UI 用表中的中文。
 - `docs/adr/`：架構決策。改動相關行為前先讀對應的 ADR。註解與 migration 引用決策時寫「ADR 0004 Q22」：每份 ADR 的 Q 編號是各自 milestone 的需求訪談，只寫 Q22 無法判斷是哪一份。
-- `docs/roadmap.md`：M0–M7 milestone 與目前進度。
+- `docs/roadmap.md`：M0–M8 milestone 與目前進度。
 - `docs/samples/`：使用者實際的行程表範例（M2 範本設計、M7 AI 匯入的測試資料）。
 
 ## Source layout
@@ -46,6 +46,7 @@ npm run db:test       # 用 Docker 的 Postgres 套用 migrations 再跑 supabas
 - `src/lib/trip/`：行程的純邏輯與 zod schema（有測試）；`src/lib/auth/`：登入相關的路徑判斷與 `getCurrentUser()`；`src/lib/profile/`：使用者名稱的純邏輯（沒有名稱時是 null，不用 Email 代替；有測試）。旅伴的頭像一律用 `src/components/member/member-avatar.tsx`。
 - `src/lib/maps/`：MapProvider 介面與 Google 實作（`google.ts`，`server-only`）、回應轉換與各種純邏輯（營業時間、路段、地圖連結，有測試）。地點搜尋框、Google 地址、Google Maps 標誌等元件在 `trips/[tripId]/_components/maps/`；`src/data/places.ts`、`src/data/routes.ts` 是顯示時才向 Google 查的資料（`'use cache'` 短暫快取，查不到時略過，呼叫端不 await、把 Promise 交給畫面用 `use()` 串流）。
 - `src/lib/import/`：xlsx 匯入的純邏輯（解析、範本、合併規劃、payload schema，有測試）。exceljs 只能用 `loadExcelJS()` 動態載入，不要靜態 import。
+- `src/services/ai/`：呼叫 Claude（`server-only`，ADR 0007）。只能由 Server Action 用 `generateWithAi()` 呼叫：它檢查與記錄每人每天的次數，錯誤一律回傳 `aiUnavailable`。輸出用 zod schema 的結構化輸出，schema 不要用 transform／preprocess。沒有 `ANTHROPIC_API_KEY` 時（`getAnthropicApiKey()` 為 null）隱藏 AI 功能。純邏輯（次數上限）在 `src/lib/ai/`。
 - `public/sw.js`、`src/app/[locale]/offline/`、`src/lib/offline/`：離線（ADR 0010）。Service Worker 只快取離線頁，只在正式版註冊；離線行為用 `npm run build && npx next start` 測，不要用 dev。
 - `src/lib/dayjs.ts`：已載入 utc / timezone plugin 的 dayjs，專案內一律從這裡 import。
 - `src/proxy.ts`：Next 16 的 proxy（原 middleware）：先跑 next-intl，再在同一個 response 上刷新 Supabase session。
