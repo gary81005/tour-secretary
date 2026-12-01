@@ -28,6 +28,15 @@ describe('adjustmentPlanSchema', () => {
           end_time: '15:00',
           replaces_item_id: ITEM,
         },
+        {
+          op: 'move_item',
+          item_id: ITEM,
+          expected_updated_at: UPDATED,
+          day_id: DAY,
+          time_slot: 'afternoon',
+          start_time: null,
+          end_time: null,
+        },
       ],
     };
     expect(adjustmentPlanSchema.parse(plan)).toEqual(plan);

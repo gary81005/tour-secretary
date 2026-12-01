@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { AiQuota } from '@/hooks/use-ai-import';
+import type { AiQuota } from '@/hooks/use-ai-request';
 import type { LoadedFile } from '@/lib/import/loaded-file';
 import { PasteTextForm } from './paste-text-form';
 import { XlsxFilePicker } from './xlsx-file-picker';

@@ -208,11 +208,74 @@ describe('describePlan', () => {
         kind: 'time',
         itemId: 'a',
         title: '淺草寺',
-        from: { start: '09:00', end: '10:00' },
-        to: { start: '09:30', end: '10:30' },
+        date: null,
+        from: { start: '09:00', end: '10:00', slot: 'morning' },
+        to: { start: '09:30', end: '10:30', slot: 'morning' },
       },
-      { kind: 'skip', itemId: 'b', title: '午餐' },
-      { kind: 'add', title: '便利商店', start: null, end: null },
+      { kind: 'skip', itemId: 'b', title: '午餐', date: null },
+      {
+        kind: 'add',
+        title: '便利商店',
+        date: null,
+        time: { start: null, end: null, slot: 'noon' },
+        fallback: true,
+      },
+    ]);
+  });
+
+  it('移到別天；有 dayDates 時每一列標上日期', () => {
+    const items = [
+      { ...item('a', { time_slot: 'morning', title: '松島' }), day_id: 'd1' },
+      { ...item('b', { time_slot: 'noon', start_time: '12:00:00', title: '午餐' }), day_id: 'd1' },
+    ];
+    const dayDates = new Map([
+      ['d1', '2027-03-12'],
+      ['d2', '2027-03-13'],
+    ]);
+    const changes = describePlan(
+      {
+        ops: [
+          {
+            op: 'move_item',
+            item_id: 'a',
+            expected_updated_at: 'x',
+            day_id: 'd2',
+            time_slot: 'afternoon',
+            start_time: '14:00',
+            end_time: null,
+          },
+          { op: 'skip', item_id: 'b', expected_updated_at: 'x' },
+          {
+            op: 'add_item',
+            day_id: 'd2',
+            title: '瑞鳳殿',
+            time_slot: 'morning',
+            category: 'sightseeing',
+            start_time: null,
+            end_time: null,
+            replaces_item_id: null,
+          },
+        ],
+      },
+      items,
+      dayDates,
+    );
+    expect(changes).toEqual([
+      {
+        kind: 'move',
+        itemId: 'a',
+        title: '松島',
+        from: { start: null, end: null, slot: 'morning', date: '2027-03-12' },
+        to: { start: '14:00', end: null, slot: 'afternoon', date: '2027-03-13' },
+      },
+      { kind: 'skip', itemId: 'b', title: '午餐', date: '2027-03-12' },
+      {
+        kind: 'add',
+        title: '瑞鳳殿',
+        date: '2027-03-13',
+        time: { start: null, end: null, slot: 'morning' },
+        fallback: false,
+      },
     ]);
   });
 });

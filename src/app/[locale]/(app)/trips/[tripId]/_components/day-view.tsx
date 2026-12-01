@@ -33,6 +33,8 @@ export type DayViewProps = {
   googleAttribution: boolean;
   tonight: ReactNode;
   menu: ReactNode;
+  // 今天還能用幾次 AI；沒有金鑰或不是今天時是 null。
+  aiRemaining: number | null;
 };
 
 export function DayView({
@@ -55,6 +57,7 @@ export function DayView({
   googleAttribution,
   tonight,
   menu,
+  aiRemaining,
 }: DayViewProps) {
   const t = useTranslations('trips.day');
 
@@ -96,6 +99,7 @@ export function DayView({
         nowStay={nowStay}
         travel={travel}
         tonight={tonight}
+        aiRemaining={aiRemaining}
       />
       {googleAttribution && <GoogleMapsAttribution />}
     </section>

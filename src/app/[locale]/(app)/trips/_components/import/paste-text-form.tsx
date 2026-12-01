@@ -2,15 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent } from 'react';
+import { interpretImportWithAi } from '@/actions/ai-import';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-import { useAiImport, type AiQuota } from '@/hooks/use-ai-import';
+import { useAiRequest, type AiQuota } from '@/hooks/use-ai-request';
 import { useOnline } from '@/hooks/use-online';
 import { MAX_AI_SOURCE_LENGTH } from '@/lib/import/ai-source';
 import { loadedText, type LoadedFile } from '@/lib/import/loaded-file';
-import { AiUsageNote } from './ai-usage-note';
+import { AiUsageNote } from '../ai-usage-note';
 
 // 「貼上文字」分頁（ADR 0007 Q5）：LINE、Notion、網頁複製的行程一律交給 AI，
 // 解讀出的資料進到和 xlsx 相同的預覽。
@@ -27,15 +28,16 @@ export function PasteTextForm({
   const id = useId();
   const online = useOnline();
   const [text, setText] = useState('');
-  const { interpret, isPending, error } = useAiImport(quota);
+  const { run, isPending, error } = useAiRequest(quota);
   const length = text.trim().length;
   const tooLong = length > MAX_AI_SOURCE_LENGTH;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (length === 0 || tooLong) return;
-    interpret({ tripId, source: 'text', content: text, schedule: null }, (result) =>
-      onLoad(loadedText(result.draft, result.dropped)),
+    run(
+      () => interpretImportWithAi({ tripId, source: 'text', content: text, schedule: null }),
+      (result) => onLoad(loadedText(result.draft, result.dropped)),
     );
   }
 

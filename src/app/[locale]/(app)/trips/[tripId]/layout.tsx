@@ -3,17 +3,23 @@ import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { TripDateRange } from '@/components/trip/trip-date-range';
 import { getUndoableAdjustmentId } from '@/data/adjustments';
+import { getAiRemaining } from '@/data/ai';
 import { getUndoableImportId } from '@/data/imports';
 import { isTripOwner } from '@/data/members';
 import { getOfflineSnapshot } from '@/data/offline';
 import { getTrip, getTripDays } from '@/data/trips';
 import { keepsOfflineSnapshot } from '@/lib/offline/snapshot';
 import { resolveTimezone } from '@/lib/trip/timezones';
+import { getTripPhase } from '@/lib/trip/trip-phase';
 import { OfflineSnapshotSaver } from './_components/offline-snapshot-saver';
 import { TripMenu } from './_components/trip-menu';
 import { TripTabs } from './_components/trip-tabs';
 
 type Params = LayoutProps<'/[locale]/trips/[tripId]'>['params'];
+
+// 行程底下所有頁面的 Server Action 最長執行時間（秒，頁面會繼承 layout 的設定）：
+// AI 提案與 AI 解讀可能要一兩分鐘，逾時會再試一次（services/ai/generate.ts）。
+export const maxDuration = 300;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const trip = await getTrip((await params).tripId);
@@ -34,22 +40,27 @@ export default function TripLayout({ children, params }: { children: ReactNode; 
 
 async function TripHeader({ params }: { params: Params }) {
   const { tripId } = await params;
-  const [trip, days, isOwner, undoableImportId, undoableAdjustmentId] = await Promise.all([
-    getTrip(tripId),
-    getTripDays(tripId),
-    isTripOwner(tripId),
-    // 復原上次匯入只有主辦人能做（ADR 0005「M5 旅伴與權限」），旅伴不用查。
-    isTripOwner(tripId).then((owner) => (owner ? getUndoableImportId(tripId) : null)),
-    getUndoableAdjustmentId(tripId),
-  ]);
+  const [trip, days, isOwner, undoableImportId, undoableAdjustmentId, aiRemaining] =
+    await Promise.all([
+      getTrip(tripId),
+      getTripDays(tripId),
+      isTripOwner(tripId),
+      // 復原上次匯入只有主辦人能做（ADR 0005「M5 旅伴與權限」），旅伴不用查。
+      isTripOwner(tripId).then((owner) => (owner ? getUndoableImportId(tripId) : null)),
+      getUndoableAdjustmentId(tripId),
+      getAiRemaining(),
+    ]);
   if (!trip) notFound();
 
   // cacheComponents：讀過請求資料之後才能取目前時間。
   const now = new Date();
-  const savesOffline = keepsOfflineSnapshot(
-    days.map((day) => ({ date: day.date, timezone: resolveTimezone(day, trip.default_timezone) })),
-    now,
-  );
+  const daysInZone = days.map((day) => ({
+    date: day.date,
+    timezone: resolveTimezone(day, trip.default_timezone),
+  }));
+  const savesOffline = keepsOfflineSnapshot(daysInZone, now);
+  // 已經結束的行程沒有可以調整的天，不顯示「請 AI 調整行程」。
+  const isPast = getTripPhase(daysInZone, now) === 'past';
 
   return (
     <div className='flex flex-col gap-3 pt-5'>
@@ -66,6 +77,7 @@ async function TripHeader({ params }: { params: Params }) {
           isOwner={isOwner}
           undoableImportId={undoableImportId}
           undoableAdjustmentId={undoableAdjustmentId}
+          aiRemaining={isPast ? null : aiRemaining}
         />
       </div>
       <TripTabs tripId={trip.id} />

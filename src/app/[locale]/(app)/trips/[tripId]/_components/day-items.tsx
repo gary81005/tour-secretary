@@ -40,6 +40,8 @@ type Props = {
   travel: DayTravel;
   // 「今晚住」：放在最後，上面接最後一段移動（回到住宿）。
   tonight: ReactNode;
+  // 今天還能用幾次 AI（「回報狀況」的「請 AI 提案」）；沒有金鑰或不是今天時是 null。
+  aiRemaining: number | null;
 };
 
 // 單日畫面的內容（ADR 0004 Q16、Q18）：由上而下是「現在／下一站」、依時段分組的項目、
@@ -59,6 +61,7 @@ export function DayItems({
   nowStay,
   travel,
   tonight,
+  aiRemaining,
 }: Props) {
   const t = useTranslations();
   const { optimisticItems, reorder, toggleDone, skip, unskip, announceAdjustment } =
@@ -166,6 +169,7 @@ export function DayItems({
           adjuster.setOpen(false);
           announceAdjustment(adjustmentId, message);
         }}
+        aiRemaining={aiRemaining}
       />
 
       <ResponsiveDialog open={editor.open} onOpenChange={editor.setOpen}>

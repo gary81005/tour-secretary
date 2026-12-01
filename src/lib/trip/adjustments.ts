@@ -10,7 +10,8 @@ import {
 import type { ItemCategory } from './enums';
 
 // 調整方案（ADR 0009「M6 細節」）：工具先產生一串操作，畫面預覽差異，確認後由
-// apply_trip_adjustment() 整批套用。M7 的 AI 提案也產生同樣格式的方案。
+// apply_trip_adjustment() 整批套用。M7 的 AI 提案也產生同樣格式的方案（lib/trip/ai-adjustment.ts），
+// 另外多了「移到別天」（move_item，ADR 0007 Q14）。
 
 export type AdjustmentOp =
   | {
@@ -32,6 +33,16 @@ export type AdjustmentOp =
       start_time: string | null;
       end_time: string | null;
       replaces_item_id: string | null;
+    }
+  | {
+      // 移到別天（也可以是同一天的別的時段），排在目標時段的最後；跳過的項目移走後取消跳過。
+      op: 'move_item';
+      item_id: string;
+      expected_updated_at: string;
+      day_id: string;
+      time_slot: TimeSlot;
+      start_time: string | null;
+      end_time: string | null;
     };
 
 export type AdjustmentPlan = { ops: AdjustmentOp[] };
@@ -156,41 +167,98 @@ export function planFallback(
 // 差異預覽（ADR 0009 Q11）：只列出有變動的項目，依方案的順序
 // ---------------------------------------------------------------------------
 
+// 一個項目的時間：有開始時間時顯示時間，否則顯示時段。
+export type ChangeTime = { start: string | null; end: string | null; slot: TimeSlot };
+
+// date：方案跨好幾天時（AI 提案）標示是哪一天；只有一天的工具（延後、改用備案）是 null。
 export type AdjustmentChange =
   | {
       kind: 'time';
       itemId: string;
       title: string;
-      from: { start: string; end: string | null };
-      to: { start: string; end: string | null };
+      date: string | null;
+      from: ChangeTime;
+      to: ChangeTime;
     }
-  | { kind: 'skip'; itemId: string; title: string }
-  | { kind: 'add'; title: string; start: string | null; end: string | null };
+  | { kind: 'skip'; itemId: string; title: string; date: string | null }
+  | {
+      kind: 'add';
+      title: string;
+      date: string | null;
+      time: ChangeTime;
+      // 取代某個項目的備案（改用備案）；false 是新增的項目。
+      fallback: boolean;
+    }
+  | {
+      kind: 'move';
+      itemId: string;
+      title: string;
+      from: ChangeTime & { date: string | null };
+      to: ChangeTime & { date: string | null };
+    };
 
+function itemTime(item: AdjustableItem): ChangeTime {
+  return {
+    start: item.start_time && toHourMinute(item.start_time),
+    end: item.end_time && toHourMinute(item.end_time),
+    slot: item.time_slot,
+  };
+}
+
+// dayDates（day_id → 日期）與項目的 day_id 有給時，每一列標上日期。
 export function describePlan(
   plan: AdjustmentPlan,
-  items: readonly AdjustableItem[],
+  items: readonly (AdjustableItem & { day_id?: string })[],
+  dayDates?: ReadonlyMap<string, string>,
 ): AdjustmentChange[] {
   const byId = new Map(items.map((item) => [item.id, item]));
+  const dateOf = (dayId: string | undefined) => (dayId && dayDates?.get(dayId)) || null;
+
   return plan.ops.flatMap((op): AdjustmentChange[] => {
     if (op.op === 'add_item') {
-      return [{ kind: 'add', title: op.title, start: op.start_time, end: op.end_time }];
+      return [
+        {
+          kind: 'add',
+          title: op.title,
+          date: dateOf(op.day_id),
+          time: { start: op.start_time, end: op.end_time, slot: op.time_slot },
+          fallback: op.replaces_item_id !== null,
+        },
+      ];
     }
     const item = byId.get(op.item_id);
     if (!item) return [];
-    if (op.op === 'skip') return [{ kind: 'skip', itemId: item.id, title: item.title }];
-    return [
-      {
-        kind: 'time',
-        itemId: item.id,
-        title: item.title,
-        from: {
-          start: toHourMinute(item.start_time ?? op.start_time),
-          end: item.end_time && toHourMinute(item.end_time),
-        },
-        to: { start: op.start_time, end: op.end_time },
-      },
-    ];
+    const date = dateOf(item.day_id);
+    switch (op.op) {
+      case 'skip':
+        return [{ kind: 'skip', itemId: item.id, title: item.title, date }];
+      case 'set_time':
+        return [
+          {
+            kind: 'time',
+            itemId: item.id,
+            title: item.title,
+            date,
+            from: itemTime(item),
+            to: { start: op.start_time, end: op.end_time, slot: op.time_slot },
+          },
+        ];
+      case 'move_item':
+        return [
+          {
+            kind: 'move',
+            itemId: item.id,
+            title: item.title,
+            from: { ...itemTime(item), date },
+            to: {
+              start: op.start_time,
+              end: op.end_time,
+              slot: op.time_slot,
+              date: dateOf(op.day_id),
+            },
+          },
+        ];
+    }
   });
 }
 

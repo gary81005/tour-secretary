@@ -32,6 +32,7 @@ export type ActionErrorKey =
   | 'adjustmentNotUndoable'
   | 'aiUnavailable'
   | 'aiQuotaExceeded'
+  | 'aiNothingToAdjust'
   | 'unknown';
 
 export type ActionResult = { ok: true } | { ok: false; error: ActionErrorKey };

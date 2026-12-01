@@ -34,9 +34,18 @@ const opSchema = z.discriminatedUnion('op', [
     end_time: time.nullable(),
     replaces_item_id: z.uuid().nullable(),
   }),
+  z.object({
+    op: z.literal('move_item'),
+    item_id: z.uuid(),
+    expected_updated_at: timestamp,
+    day_id: z.uuid(),
+    time_slot: z.enum(TIME_SLOTS),
+    start_time: time.nullable(),
+    end_time: time.nullable(),
+  }),
 ]);
 
-// 一天的項目上限是 100（reorder_items 同樣上限），延後整天也不會超過。
+// 一天的項目上限是 100（reorder_items 同樣上限），延後整天也不會超過；AI 提案也限制在 100 個操作以內。
 export const adjustmentPlanSchema: z.ZodType<AdjustmentPlan> = z.object({
   ops: z.array(opSchema).min(1).max(100),
 });

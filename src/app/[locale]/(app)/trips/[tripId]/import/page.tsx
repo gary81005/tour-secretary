@@ -10,9 +10,6 @@ import { ImportIntoTrip } from './_components/import-into-trip';
 
 type Props = PageProps<'/[locale]/trips/[tripId]/import'>;
 
-// 頁面上的 Server Action 最長執行時間（秒）：AI 解讀可能要一兩分鐘，逾時會再試一次（services/ai/generate.ts）。
-export const maxDuration = 300;
-
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('import.intoTrip');
   return { title: t('title') };

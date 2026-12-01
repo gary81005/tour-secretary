@@ -6,7 +6,7 @@ import { importNewTrip, type ImportTripResult } from '@/actions/imports';
 import { TripDateRange } from '@/components/trip/trip-date-range';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import type { AiQuota } from '@/hooks/use-ai-import';
+import type { AiQuota } from '@/hooks/use-ai-request';
 import { useFormSubmit } from '@/hooks/use-form-submit';
 import { useRouter } from '@/i18n/navigation';
 import { formString } from '@/lib/form';

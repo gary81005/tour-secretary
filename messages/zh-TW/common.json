@@ -41,7 +41,17 @@
     "invalidPlan": "調整的內容有誤，請重新整理後再試一次。",
     "adjustmentNotUndoable": "這次調整已經無法復原：超過 7 天、已經復原過，或之後又有其他調整。",
     "aiUnavailable": "AI 暫時無法使用，請稍後再試。",
-    "aiQuotaExceeded": "今天的 AI 次數用完了，明天再試。"
+    "aiQuotaExceeded": "今天的 AI 次數用完了，明天再試。",
+    "aiNothingToAdjust": "行程已經結束，沒有可以調整的天。"
+  },
+  "ai": {
+    "sentContent": {
+      "file": "檔案內容會送給 Anthropic 處理。",
+      "text": "貼上的內容會送給 Anthropic 處理。",
+      "trip": "今天到行程結束的行程會送給 Anthropic 處理。"
+    },
+    "remaining": "今天還能用 {count} 次。",
+    "offline": "需要網路"
   },
   "timezones": {
     "Asia/Tokyo": "東京（GMT+9）",

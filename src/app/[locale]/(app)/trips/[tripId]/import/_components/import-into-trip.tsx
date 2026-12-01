@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import type { AiQuota } from '@/hooks/use-ai-import';
+import type { AiQuota } from '@/hooks/use-ai-request';
 import { useRouter } from '@/i18n/navigation';
 import type { ActionErrorKey, ActionResult } from '@/lib/form';
 import { withAiDraft, type LoadedFile } from '@/lib/import/loaded-file';

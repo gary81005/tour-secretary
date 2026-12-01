@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Suspense, ViewTransition } from 'react';
 import { getDayMaps } from '@/data/day-maps';
 import { isTripOwner } from '@/data/members';
+import { getAiRemaining } from '@/data/ai';
 import { getDayItems, getTrip, getTripDays, getTripStays } from '@/data/trips';
 import { resolveSelectedDayIndex } from '@/lib/trip/day-selection';
 import { canMarkDone, nowStay } from '@/lib/trip/progress';
@@ -44,10 +45,13 @@ async function Itinerary({ params, searchParams }: Props) {
     todayIndex,
   );
   const selectedDay = days[selectedIndex];
-  const [items, stays, isOwner] = await Promise.all([
+  const isToday = selectedIndex === todayIndex;
+  const [items, stays, isOwner, aiRemaining] = await Promise.all([
     getDayItems(selectedDay.id),
     getTripStays(tripId),
     isTripOwner(tripId),
+    // 「請 AI 提案」在「現在」卡片的「回報狀況」裡，只有今天才有。
+    isToday ? getAiRemaining() : null,
   ]);
   // 最後一天是回程日，不需要住宿。
   const isLastDay = selectedIndex === days.length - 1;
@@ -99,7 +103,8 @@ async function Itinerary({ params, searchParams }: Props) {
           placeSearch={maps.placeSearch}
           placeHours={maps.placeHours}
           markDone={canMarkDone(selectedDay.date, localDate(timezone, now))}
-          isToday={selectedIndex === todayIndex}
+          isToday={isToday}
+          aiRemaining={aiRemaining}
           nowStay={nowStay(tonightStays)}
           routeUrl={maps.routeUrl}
           travel={maps.travel}

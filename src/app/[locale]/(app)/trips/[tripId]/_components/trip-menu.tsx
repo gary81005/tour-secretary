@@ -7,6 +7,7 @@ import {
   EllipsisVerticalIcon,
   FileSpreadsheetIcon,
   PencilIcon,
+  SparklesIcon,
   Trash2Icon,
   Undo2Icon,
   UsersIcon,
@@ -17,6 +18,7 @@ import { toast } from 'sonner';
 import { undoAdjustment } from '@/actions/adjustments';
 import { undoImport } from '@/actions/imports';
 import { moveTripToTrash, restoreTrip } from '@/actions/trips';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -36,6 +38,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { ActionResult } from '@/lib/form';
+import { AiAdjustPanel } from './adjust/ai-adjust-panel';
 import {
   ChangeDatesDialog,
   EditTripDialog,
@@ -52,13 +55,22 @@ type Props = {
   undoableImportId: string | null;
   // 還能復原的上次調整（getUndoableAdjustmentId），所有旅伴都能復原（ADR 0009「M6 細節」）。
   undoableAdjustmentId: string | null;
+  // 今天還能用幾次 AI；沒有金鑰或行程已經結束時是 null，不顯示「請 AI 調整行程」（ADR 0007 Q12）。
+  aiRemaining: number | null;
 };
 
-type DialogName = 'edit' | 'shift' | 'dates' | 'undoImport' | 'undoAdjustment';
+type DialogName = 'edit' | 'shift' | 'dates' | 'undoImport' | 'undoAdjustment' | 'ai';
 
-// 行程右上角的「⋯」選單（ADR 0004 Q26-3）：編輯行程、整趟平移、修改起訖日、旅伴、匯入 xlsx、
-// 復原上次匯入（ADR 0008 Q15）、復原上次調整（ADR 0009）、移到垃圾桶。
-export function TripMenu({ trip, days, isOwner, undoableImportId, undoableAdjustmentId }: Props) {
+// 行程右上角的「⋯」選單（ADR 0004 Q26-3）：編輯行程、整趟平移、修改起訖日、請 AI 調整行程（ADR 0007 Q12）、
+// 旅伴、匯入 xlsx、復原上次匯入（ADR 0008 Q15）、復原上次調整（ADR 0009）、移到垃圾桶。
+export function TripMenu({
+  trip,
+  days,
+  isOwner,
+  undoableImportId,
+  undoableAdjustmentId,
+  aiRemaining,
+}: Props) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -73,6 +85,23 @@ export function TripMenu({ trip, days, isOwner, undoableImportId, undoableAdjust
 
   function closeDialog(open: boolean) {
     if (!open) setDialog(null);
+  }
+
+  // AI 的調整套用後：提示框可以復原這次調整（和「回報狀況」的工具相同）。
+  function announceAdjustment(adjustmentId: string, message: string) {
+    setDialog(null);
+    toast.success(message, {
+      action: {
+        label: t('trips.editor.undo'),
+        onClick: async () => {
+          const undone = await undoAdjustment(adjustmentId).catch((): ActionResult => ({
+            ok: false,
+            error: 'unknown',
+          }));
+          if (!undone.ok) toast.error(t(`errors.${undone.error}`));
+        },
+      },
+    });
   }
 
   function moveToTrash() {
@@ -121,6 +150,12 @@ export function TripMenu({ trip, days, isOwner, undoableImportId, undoableAdjust
                 {t('trips.trip.changeDates')}
               </DropdownMenuItem>
             </>
+          )}
+          {aiRemaining !== null && (
+            <DropdownMenuItem onClick={() => openDialog('ai')}>
+              <SparklesIcon />
+              {t('trips.adjust.ai.menu')}
+            </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem render={<Link href={`/trips/${trip.id}/members`} />}>
@@ -184,6 +219,19 @@ export function TripMenu({ trip, days, isOwner, undoableImportId, undoableAdjust
           open={dialog === 'undoImport'}
           onOpenChange={closeDialog}
         />
+      )}
+      {aiRemaining !== null && (
+        <ResponsiveDialog open={dialog === 'ai'} onOpenChange={closeDialog}>
+          <ResponsiveDialogContent className='h-auto max-h-[92dvh]'>
+            <AiAdjustPanel
+              key={`ai-${dialogKey}`}
+              tripId={trip.id}
+              currentItem={null}
+              initialRemaining={aiRemaining}
+              onApplied={announceAdjustment}
+            />
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
       )}
       {undoableAdjustmentId && (
         <UndoAdjustmentDialog

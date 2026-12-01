@@ -50,7 +50,7 @@
 - AI 只產生資料，不直接寫入行程：匯入沿用匯入預覽，調整沿用調整方案的預覽與 `apply_trip_adjustment`。
 - API 錯誤、逾時、拒絕、到達每月預算上限都回傳 `aiUnavailable`，不算次數；伺服器只記錄錯誤狀態，不記錄送出的內容。
 - 沒有 `ANTHROPIC_API_KEY` 時 `getAnthropicApiKey()` 是 null，頁面隱藏 AI 按鈕。頁面用 `data/ai.ts` 的 `getAiRemaining()` 取得「今天還能用幾次」（null 時隱藏），呼叫後以回傳的剩餘次數更新。
-- 呼叫 AI 的 Server Action 所在的頁面要設 `export const maxDuration = 300`（一次最長 120 秒，失敗再試一次）。
+- 呼叫 AI 的 Server Action 所在的頁面要設 `export const maxDuration = 300`（一次最長 120 秒，失敗再試一次）。行程底下的頁面由 `[tripId]/layout.tsx` 設定（頁面會繼承 layout 的設定）。
 
 ### AI 匯入
 
@@ -67,6 +67,22 @@ paste-text-form       貼上的文字
 
 - leftover 只附加住宿、提醒事項、備案、旅伴限制，不改範本解析出的天與項目；整份檔案與貼上的文字整份換成 AI 的結果。
 - AI 沒有解讀出的類別維持 null：覆蓋模式下 null 是「不替換」，空陣列會把行程裡那一類清空。
+
+### AI 提案（臨時事件）
+
+```text
+「回報狀況」→「請 AI 提案」（預先帶入「現在」的項目）／行程選單「請 AI 調整行程」
+  → adjust/ai-adjust-panel.tsx         描述發生什麼事；之後可以補一句意見「重新提案」
+  → actions/ai-adjustment.ts           proposeAdjustmentWithAi()
+      → data/offline.ts                getOfflineSnapshot()：行程快照，沒有 Google 的資料
+      → buildAdjustmentContext()       今天到行程結束（每一天依自己的時區）；項目代號是 id 前 8 碼
+      → generateWithAi()               aiAdjustmentSchema（effort high）
+      → toAdjustmentProposal()         代號換成 id 與 updated_at，檢查規則，產生預覽的變動
+  → PlanPreview + 「套用」             actions/adjustments.ts 的 applyAdjustment()（和 M6 相同，可以復原）
+```
+
+- 「只能改今天到行程結束」、已完成的項目不能改、一個項目只能出現在一個操作裡，都在 `toAdjustmentProposal()` 檢查；不合規則的操作丟掉並告訴使用者幾個。`applyAdjustment()` 不另外檢查日期（手動工具也用它）。
+- 新增項目的操作排在最後：取代項目的備案會把同時段後面的項目往後挪、改到 `updated_at`，排在前面會讓之後的操作對不上（40001）。
 
 ## 錯誤怎麼顯示到畫面
 
@@ -107,20 +123,21 @@ paste-text-form       貼上的文字
 
 ## 各功能從哪裡開始看
 
-| 功能                             | 主要檔案                                                                                                                          | ADR  |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 行程、天、改日期                 | `data/trips.ts`、`actions/trips.ts`、`actions/days.ts`、`lib/trip/trip-dates.ts`                                                  | 0004 |
-| 時區與「今天是第幾天」           | `lib/trip/timezones.ts`、`lib/trip/trip-phase.ts`                                                                                 | 0004 |
-| 項目、時段、拖拉排序             | `actions/items.ts`、`lib/trip/item-order.ts`、`lib/trip/time-slot.ts`、`[tripId]/_components/day-items.tsx`、`sortable-slots.tsx` | 0004 |
-| 項目表單（地點、備案）           | `[tripId]/_components/item-form.tsx`、`item-places-field.tsx`、`item-fallbacks-field.tsx`、`lib/trip/item-form.ts`                | 0004 |
-| 旅伴與邀請                       | `data/members.ts`、`actions/members.ts`、`(app)/invite/`、`[tripId]/members/`                                                     | 0005 |
-| 地圖（搜尋、營業時間、移動時間） | `lib/maps/`、`data/places.ts`、`data/routes.ts`、`data/day-maps.ts`                                                               | 0006 |
-| xlsx 匯入                        | `lib/import/`、`actions/imports.ts`、`trips/_components/import/`                                                                  | 0008 |
-| 落後提醒與臨時調整               | `lib/trip/adjustments.ts`、`actions/adjustments.ts`、`[tripId]/_components/adjust/`                                               | 0009 |
-| 「現在／下一站」                 | `lib/trip/progress.ts`、`components/itinerary/now-card.tsx`                                                                       | 0010 |
-| 離線                             | `public/sw.js`、`lib/offline/`、`app/[locale]/offline/`                                                                           | 0010 |
-| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`、`data/ai.ts`、`hooks/use-ai-import.ts`                                                                 | 0007 |
-| AI 匯入                          | `lib/import/ai-source.ts`、`ai-draft.ts`、`loaded-file.ts`、`actions/ai-import.ts`、`trips/_components/import/ai-*.tsx`           | 0007 |
+| 功能                             | 主要檔案                                                                                                                                  | ADR  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 行程、天、改日期                 | `data/trips.ts`、`actions/trips.ts`、`actions/days.ts`、`lib/trip/trip-dates.ts`                                                          | 0004 |
+| 時區與「今天是第幾天」           | `lib/trip/timezones.ts`、`lib/trip/trip-phase.ts`                                                                                         | 0004 |
+| 項目、時段、拖拉排序             | `actions/items.ts`、`lib/trip/item-order.ts`、`lib/trip/time-slot.ts`、`[tripId]/_components/day-items.tsx`、`sortable-slots.tsx`         | 0004 |
+| 項目表單（地點、備案）           | `[tripId]/_components/item-form.tsx`、`item-places-field.tsx`、`item-fallbacks-field.tsx`、`lib/trip/item-form.ts`                        | 0004 |
+| 旅伴與邀請                       | `data/members.ts`、`actions/members.ts`、`(app)/invite/`、`[tripId]/members/`                                                             | 0005 |
+| 地圖（搜尋、營業時間、移動時間） | `lib/maps/`、`data/places.ts`、`data/routes.ts`、`data/day-maps.ts`                                                                       | 0006 |
+| xlsx 匯入                        | `lib/import/`、`actions/imports.ts`、`trips/_components/import/`                                                                          | 0008 |
+| 落後提醒與臨時調整               | `lib/trip/adjustments.ts`、`actions/adjustments.ts`、`[tripId]/_components/adjust/`                                                       | 0009 |
+| 「現在／下一站」                 | `lib/trip/progress.ts`、`components/itinerary/now-card.tsx`                                                                               | 0010 |
+| 離線                             | `public/sw.js`、`lib/offline/`、`app/[locale]/offline/`                                                                                   | 0010 |
+| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`、`data/ai.ts`、`hooks/use-ai-import.ts`                                                                         | 0007 |
+| AI 提案（臨時事件）              | `lib/trip/ai-adjustment.ts`、`lib/ai/adjustment-prompt.ts`、`actions/ai-adjustment.ts`、`[tripId]/_components/adjust/ai-adjust-panel.tsx` | 0007 |
+| AI 匯入                          | `lib/import/ai-source.ts`、`ai-draft.ts`、`loaded-file.ts`、`actions/ai-import.ts`、`trips/_components/import/ai-*.tsx`                   | 0007 |
 
 ## 測試
 

@@ -3,15 +3,16 @@
 import { SparklesIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
+import { interpretImportWithAi } from '@/actions/ai-import';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
-import { useAiImport, type AiQuota } from '@/hooks/use-ai-import';
+import { useAiRequest, type AiQuota } from '@/hooks/use-ai-request';
 import { useOnline } from '@/hooks/use-online';
 import type { AiDraft } from '@/lib/import/ai-draft';
 import { MAX_AI_SOURCE_LENGTH, scheduleSummary, type AiSource } from '@/lib/import/ai-source';
 import type { AiResultSummary } from '@/lib/import/loaded-file';
 import type { ImportDraft } from '@/lib/import/types';
-import { AiUsageNote } from './ai-usage-note';
+import { AiUsageNote } from '../ai-usage-note';
 
 // 預覽頂端的「用 AI 解讀」（ADR 0007 Q5、Q6）：範本解析不了的內容，按了才送給 AI。
 // leftover 只補住宿、提醒事項、備案、旅伴限制；whole 是整份檔案都交給 AI。
@@ -32,18 +33,19 @@ export function AiInterpretPanel({
   const t = useTranslations();
   const id = useId();
   const online = useOnline();
-  const { interpret, isPending, error } = useAiImport(quota);
+  const { run, isPending, error } = useAiRequest(quota);
   const tooLong = source.text.length > MAX_AI_SOURCE_LENGTH;
   const isLeftover = source.scope === 'leftover';
 
   function handleClick() {
-    interpret(
-      {
-        tripId,
-        source: isLeftover ? 'leftover' : 'file',
-        content: source.text,
-        schedule: isLeftover ? scheduleSummary(draft) : null,
-      },
+    run(
+      () =>
+        interpretImportWithAi({
+          tripId,
+          source: isLeftover ? 'leftover' : 'file',
+          content: source.text,
+          schedule: isLeftover ? scheduleSummary(draft) : null,
+        }),
       (result) => onInterpreted(result.draft, result.dropped),
     );
   }

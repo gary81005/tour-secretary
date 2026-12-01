@@ -1,6 +1,13 @@
 'use client';
 
-import { ChevronRightIcon, CircleSlashIcon, ClockIcon, GitBranchIcon, XIcon } from 'lucide-react';
+import {
+  ChevronRightIcon,
+  CircleSlashIcon,
+  ClockIcon,
+  GitBranchIcon,
+  SparklesIcon,
+  XIcon,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ReactNode } from 'react';
 import { applyAdjustment, type ApplyAdjustmentResult } from '@/actions/adjustments';
@@ -14,12 +21,14 @@ import { Button } from '@/components/ui/button';
 import type { DayItem } from '@/data/trips';
 import type { ActionErrorKey } from '@/lib/form';
 import type { AdjustmentPlan } from '@/lib/trip/adjustments';
+import { AiAdjustPanel } from './ai-adjust-panel';
 import { DelayForm } from './delay-form';
 import { FallbackForm } from './fallback-form';
 
-// report：「現在」卡片的「回報狀況」，先選要延後、改用備案或跳過。
+// report：「現在」卡片的「回報狀況」，先選要延後、改用備案、跳過或請 AI 提案。
 // delay / fallback：直接打開那個工具（項目選單的「改用備案」、之後「會遲到」提醒的「延後之後的行程」）。
-export type AdjustMode = 'report' | 'delay' | 'fallback';
+// ai：請 AI 提案（ADR 0007 Q12），預先帶入「現在」的項目。
+export type AdjustMode = 'report' | 'delay' | 'fallback' | 'ai';
 export type AdjustTarget = { mode: AdjustMode; itemId: string; minutes?: number };
 
 type Props = {
@@ -35,6 +44,8 @@ type Props = {
   onSkip: (item: DayItem) => void;
   // 套用成功：關閉面板、顯示有「復原」的提示框
   onApplied: (adjustmentId: string, message: string) => void;
+  // 今天還能用幾次 AI；沒有金鑰時是 null，不顯示「請 AI 提案」（ADR 0007 Q4）。
+  aiRemaining: number | null;
 };
 
 // 調整行程的面板（ADR 0009「M6 細節」）：手機從底部滑出。選好之後預覽會變動的項目，按「套用」才寫入。
@@ -56,6 +67,7 @@ function AdjustmentPanel({
   target,
   onSkip,
   onApplied,
+  aiRemaining,
 }: Omit<Props, 'open' | 'onOpenChange' | 'panelKey'> & { target: AdjustTarget }) {
   const t = useTranslations();
   const [mode, setMode] = useState(target.mode);
@@ -102,6 +114,15 @@ function AdjustmentPanel({
           onApply={(plan, title) => apply(plan, t('trips.adjust.usedFallback', { title }))}
         />
       );
+    case 'ai':
+      return aiRemaining === null ? null : (
+        <AiAdjustPanel
+          tripId={tripId}
+          currentItem={{ id: item.id, title: item.title }}
+          initialRemaining={aiRemaining}
+          onApplied={onApplied}
+        />
+      );
     case 'report':
       return (
         <div className='flex min-h-0 flex-col'>
@@ -138,6 +159,14 @@ function AdjustmentPanel({
               description={t('trips.adjust.skipDescription')}
               onClick={() => onSkip(item)}
             />
+            {aiRemaining !== null && (
+              <ReportOption
+                icon={<SparklesIcon />}
+                title={t('trips.adjust.aiOption')}
+                description={t('trips.adjust.aiOptionDescription')}
+                onClick={() => setMode('ai')}
+              />
+            )}
           </div>
         </div>
       );
