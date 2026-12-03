@@ -3,13 +3,12 @@
 import { z } from 'zod';
 import { getOfflineSnapshot } from '@/data/offline';
 import { ADJUSTMENT_SYSTEM_PROMPT, buildAdjustmentPrompt } from '@/lib/ai/adjustment-prompt';
+import { MAX_COMMENT_LENGTH, MAX_EVENT_LENGTH } from '@/lib/ai/limits';
 import { getSignedInClient } from '@/lib/auth/session';
 import type { ActionErrorKey } from '@/lib/form';
 import {
   aiAdjustmentSchema,
   buildAdjustmentContext,
-  MAX_COMMENT_LENGTH,
-  MAX_EVENT_LENGTH,
   toAdjustmentProposal,
   type AdjustmentProposal,
 } from '@/lib/trip/ai-adjustment';

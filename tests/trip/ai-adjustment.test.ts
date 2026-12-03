@@ -153,6 +153,43 @@ describe('buildAdjustmentContext', () => {
     expect(text).not.toContain('東京飯店');
   });
 
+  it('旅伴限制、提醒事項、住宿放在每日行程前面', () => {
+    const { text } = context();
+    const order = ['# 旅伴限制', '# 提醒事項', '# 住宿', '# 每日行程'].map((title) =>
+      text.indexOf(title),
+    );
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('行程太長時只給前面的天，後面的天不能調整；旅伴限制不會被截掉', () => {
+    // 說明只給前 300 字：每天 8 個項目約 2,700 字，30 天超過 40,000 字。
+    const days = Array.from({ length: 30 }, (_, index) =>
+      day(
+        `day-${index}`,
+        `2027-04-${String(index + 1).padStart(2, '0')}`,
+        Array.from({ length: 8 }, (_, position) =>
+          item(`${String(index * 10 + position).padStart(8, '0')}-0000-4000-8000-000000000000`, {
+            description: '說明'.repeat(400),
+          }),
+        ),
+      ),
+    );
+    const built = buildAdjustmentContext(
+      { ...snapshot, days },
+      new Date('2027-04-01T01:00:00Z'),
+      null,
+    )!;
+    expect(built.text.length).toBeLessThanOrEqual(40_000);
+    expect(built.text).toContain('- 飲食（媽媽）：不吃牛肉');
+    expect(built.days.size).toBeGreaterThan(0);
+    expect(built.days.size).toBeLessThan(30);
+    const lastDate = [...built.days.keys()].at(-1);
+    expect(built.text).toContain(`只列出 2027-04-01 到 ${lastDate}`);
+    expect(built.text).not.toContain('## 2027-04-30');
+    expect([...built.items.values()].every((entry) => built.days.has(entry.date))).toBe(true);
+  });
+
   it('行程已經結束時是 null', () => {
     expect(buildAdjustmentContext(snapshot, new Date('2027-03-14T01:00:00Z'), null)).toBeNull();
   });
@@ -264,6 +301,37 @@ describe('toAdjustmentProposal', () => {
         to: { start: '11:30', end: null, slot: 'noon' },
       }),
     ]);
+  });
+
+  it('已跳過的項目不能移到別天（移走會取消跳過）', () => {
+    const skipped = {
+      ...snapshot,
+      days: snapshot.days.map((entry) =>
+        entry.id === 'day-12'
+          ? {
+              ...entry,
+              items: entry.items.map((current) =>
+                current.id === C ? { ...current, skipped_at: '2027-03-12T00:00:00Z' } : current,
+              ),
+            }
+          : entry,
+      ),
+    };
+    const proposal = toAdjustmentProposal(
+      output([
+        {
+          op: 'move_item',
+          item: 'cccccccc',
+          date: '2027-03-13',
+          timeSlot: 'night',
+          startTime: null,
+          endTime: null,
+        },
+      ]),
+      buildAdjustmentContext(skipped, NOW, null)!,
+    );
+    expect(proposal.dropped).toBe(1);
+    expect(proposal.plan).toBeNull();
   });
 
   it('不用調整時沒有方案，只有說明；和原本相同的時間不算變動', () => {

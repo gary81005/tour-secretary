@@ -18,35 +18,39 @@ export type Database = {
         Row: {
           cache_creation_tokens: number
           cache_read_tokens: number
+          completed_at: string | null
           created_at: string
           feature: Database["public"]["Enums"]["ai_feature"]
           id: string
           input_tokens: number
-          model: string
+          model: string | null
           output_tokens: number
           trip_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cache_creation_tokens?: number
           cache_read_tokens?: number
+          completed_at?: string | null
           created_at?: string
           feature: Database["public"]["Enums"]["ai_feature"]
           id?: string
-          input_tokens: number
-          model: string
-          output_tokens: number
+          input_tokens?: number
+          model?: string | null
+          output_tokens?: number
           trip_id?: string | null
           user_id: string
         }
         Update: {
           cache_creation_tokens?: number
           cache_read_tokens?: number
+          completed_at?: string | null
           created_at?: string
           feature?: Database["public"]["Enums"]["ai_feature"]
           id?: string
           input_tokens?: number
-          model?: string
+          model?: string | null
           output_tokens?: number
           trip_id?: string | null
           user_id?: string
@@ -71,6 +75,7 @@ export type Database = {
           trip_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -109,6 +114,7 @@ export type Database = {
           position: number
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           alternative: string
           condition?: string | null
@@ -158,6 +164,7 @@ export type Database = {
           provider: Database["public"]["Enums"]["map_provider"] | null
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -221,6 +228,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["item_category"]
           created_at?: string
@@ -291,6 +299,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -328,6 +337,7 @@ export type Database = {
           updated_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           check_in: string
@@ -389,6 +399,7 @@ export type Database = {
           trip_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -425,16 +436,17 @@ export type Database = {
           created_by: string | null
           created_item_ids: string[]
           id: string
-          previous_items: Json
+          previous_items: NonNullable<Json>
           trip_id: string
           undone_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
           created_item_ids?: string[]
           id?: string
-          previous_items?: Json
+          previous_items?: NonNullable<Json>
           trip_id: string
           undone_at?: string | null
         }
@@ -443,7 +455,7 @@ export type Database = {
           created_by?: string | null
           created_item_ids?: string[]
           id?: string
-          previous_items?: Json
+          previous_items?: NonNullable<Json>
           trip_id?: string
           undone_at?: string | null
         }
@@ -469,7 +481,7 @@ export type Database = {
           created_stay_ids: string[]
           id: string
           mode: Database["public"]["Enums"]["trip_import_mode"]
-          previous_cities: Json
+          previous_cities: NonNullable<Json>
           replaced_constraint_ids: string[]
           replaced_item_ids: string[]
           replaced_note_ids: string[]
@@ -477,6 +489,7 @@ export type Database = {
           trip_id: string
           undone_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -488,7 +501,7 @@ export type Database = {
           created_stay_ids?: string[]
           id?: string
           mode: Database["public"]["Enums"]["trip_import_mode"]
-          previous_cities?: Json
+          previous_cities?: NonNullable<Json>
           replaced_constraint_ids?: string[]
           replaced_item_ids?: string[]
           replaced_note_ids?: string[]
@@ -507,7 +520,7 @@ export type Database = {
           created_stay_ids?: string[]
           id?: string
           mode?: Database["public"]["Enums"]["trip_import_mode"]
-          previous_cities?: Json
+          previous_cities?: NonNullable<Json>
           replaced_constraint_ids?: string[]
           replaced_item_ids?: string[]
           replaced_note_ids?: string[]
@@ -531,6 +544,7 @@ export type Database = {
           trip_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           token?: string
           trip_id: string
@@ -558,6 +572,7 @@ export type Database = {
           trip_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           role?: Database["public"]["Enums"]["trip_role"]
@@ -591,6 +606,7 @@ export type Database = {
           trip_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string
@@ -633,6 +649,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -662,12 +679,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      ai_usage_today: { Args: never; Returns: number }
+      ai_usage_today: { Args: Record<PropertyKey, never>; Returns: number }
       apply_trip_adjustment: {
         Args: { p_plan: Json; p_trip_id: string }
         Returns: string
       }
       can_access_trip: { Args: { p_trip_id: string }; Returns: boolean }
+      complete_ai_usage: {
+        Args: {
+          p_cache_creation_tokens?: number
+          p_cache_read_tokens?: number
+          p_input_tokens: number
+          p_model: string
+          p_output_tokens: number
+          p_usage_id: string
+        }
+        Returns: undefined
+      }
       create_trip: {
         Args: {
           p_end_date: string
@@ -713,19 +741,11 @@ export type Database = {
         Returns: string
       }
       leave_trip: { Args: { p_trip_id: string }; Returns: undefined }
-      purge_deleted_rows: { Args: never; Returns: undefined }
-      record_ai_usage: {
-        Args: {
-          p_cache_creation_tokens?: number
-          p_cache_read_tokens?: number
-          p_feature: Database["public"]["Enums"]["ai_feature"]
-          p_input_tokens: number
-          p_model: string
-          p_output_tokens: number
-          p_trip_id: string
-        }
+      purge_deleted_rows: {
+        Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      release_ai_usage: { Args: { p_usage_id: string }; Returns: undefined }
       remove_trip_member: {
         Args: { p_reset_invite?: boolean; p_trip_id: string; p_user_id: string }
         Returns: undefined
@@ -741,6 +761,17 @@ export type Database = {
       reorder_trip_notes: {
         Args: { p_note_ids: string[]; p_trip_id: string }
         Returns: undefined
+      }
+      reserve_ai_usage: {
+        Args: {
+          p_daily_limit: number
+          p_feature: Database["public"]["Enums"]["ai_feature"]
+          p_trip_id: string
+        }
+        Returns: {
+          remaining: number
+          usage_id: string
+        }[]
       }
       reset_trip_invite: { Args: { p_trip_id: string }; Returns: string }
       save_item: {

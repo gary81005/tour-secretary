@@ -1,4 +1,5 @@
 import type { DateRange } from '@/lib/import/plan';
+import { tagged } from './tagged';
 
 // AI 匯入的提示（ADR 0007 Q5–Q11）。固定的規則放 system（每次相同，可以被快取），
 // 這次的資料放 user 訊息。輸出格式由結構化輸出的 schema 決定（lib/import/ai-draft.ts）。
@@ -59,16 +60,16 @@ export function buildImportPrompt({
 
   if (source === 'leftover') {
     sections.push(
-      `這份 xlsx 的每日行程已經用範本匯入如下（一行一個項目：日期 城市｜時段｜標題）：\n<schedule>\n${schedule ?? ''}\n</schedule>`,
-      `以下是範本沒有匯入的儲存格（工作表!儲存格: 內容）。請整理成住宿、提醒事項、備案、旅伴限制；不能新增或修改天與項目，例如「安排 3/9 上午觀賞樹冰」是提醒事項，不要改 3/9 的項目。備案要掛到上面的項目。\n<content>\n${content}\n</content>`,
+      `這份 xlsx 的每日行程已經用範本匯入如下（一行一個項目：日期 城市｜時段｜標題）：\n${tagged('schedule', schedule ?? '')}`,
+      `以下是範本沒有匯入的儲存格（工作表!儲存格: 內容）。請整理成住宿、提醒事項、備案、旅伴限制；不能新增或修改天與項目，例如「安排 3/9 上午觀賞樹冰」是提醒事項，不要改 3/9 的項目。備案要掛到上面的項目。\n${tagged('content', content)}`,
     );
   } else if (source === 'file') {
     sections.push(
-      `以下是一份 xlsx 行程表的所有儲存格（工作表!儲存格: 內容）。請整理成天、項目、住宿、提醒事項、備案、旅伴限制。\n<content>\n${content}\n</content>`,
+      `以下是一份 xlsx 行程表的所有儲存格（工作表!儲存格: 內容）。請整理成天、項目、住宿、提醒事項、備案、旅伴限制。\n${tagged('content', content)}`,
     );
   } else {
     sections.push(
-      `以下是使用者貼上的行程文字（例如從 LINE、Notion 或網頁複製）。請整理成天、項目、住宿、提醒事項、備案、旅伴限制。\n<content>\n${content}\n</content>`,
+      `以下是使用者貼上的行程文字（例如從 LINE、Notion 或網頁複製）。請整理成天、項目、住宿、提醒事項、備案、旅伴限制。\n${tagged('content', content)}`,
     );
   }
   return sections.join('\n\n');

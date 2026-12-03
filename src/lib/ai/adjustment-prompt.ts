@@ -1,3 +1,5 @@
+import { tagged } from './tagged';
+
 // 臨時事件 AI 提案的提示（ADR 0007 Q12–Q14）。固定的規則放 system，這次的行程與事件放 user 訊息。
 // 輸出格式由結構化輸出的 schema 決定（lib/trip/ai-adjustment.ts）。
 
@@ -14,7 +16,7 @@ export const ADJUSTMENT_SYSTEM_PROMPT = `你是「旅遊秘書」app 的旅途�
 
 # 規則
 
-- 只能調整行程內容中列出的天（今天到行程結束）。已完成的項目不能改。一個項目只能出現在一個操作裡。
+- 只能調整行程內容「每日行程」中列出的天。已完成或沒去（已跳過）的項目不能改。一個項目只能出現在一個操作裡。
 - 不支援跨午夜：時間在 00:00–23:59 之間，結束時間晚於開始時間。
 - 改動越少越好：只改和這次狀況有關的項目，不要順便重排整個行程。
 - 優先使用項目已經寫好的備案，並遵守旅伴限制（飲食、體力、行動等）。
@@ -34,15 +36,12 @@ export type AdjustmentPromptInput = {
 };
 
 export function buildAdjustmentPrompt({ context, event, previous }: AdjustmentPromptInput): string {
-  const sections = [
-    `<trip>\n${context}\n</trip>`,
-    `使用者回報的狀況：\n<event>\n${event}\n</event>`,
-  ];
+  const sections = [tagged('trip', context), `使用者回報的狀況：\n${tagged('event', event)}`];
   if (previous) {
     sections.push(
-      `上一次的提案（使用者沒有套用，想要重新提案）：\n<previous>\n${previous.proposal}\n</previous>`,
+      `上一次的提案（使用者沒有套用，想要重新提案）：\n${tagged('previous', previous.proposal)}`,
       previous.comment
-        ? `使用者對上一次提案的意見：\n<comment>\n${previous.comment}\n</comment>`
+        ? `使用者對上一次提案的意見：\n${tagged('comment', previous.comment)}`
         : '使用者沒有補充意見，請換一個不同的做法。',
     );
   }

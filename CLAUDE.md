@@ -46,7 +46,7 @@ npm run db:test       # 用 Docker 的 Postgres 套用 migrations 再跑 supabas
 - `src/lib/trip/`：行程的純邏輯與 zod schema（有測試）；`src/lib/auth/`：登入相關的路徑判斷與 `getCurrentUser()`；`src/lib/profile/`：使用者名稱的純邏輯（沒有名稱時是 null，不用 Email 代替；有測試）。旅伴的頭像一律用 `src/components/member/member-avatar.tsx`。
 - `src/lib/maps/`：MapProvider 介面與 Google 實作（`google.ts`，`server-only`）、回應轉換與各種純邏輯（營業時間、路段、地圖連結，有測試）。地點搜尋框、Google 地址、Google Maps 標誌等元件在 `trips/[tripId]/_components/maps/`；`src/data/places.ts`、`src/data/routes.ts` 是顯示時才向 Google 查的資料（`'use cache'` 短暫快取，查不到時略過，呼叫端不 await、把 Promise 交給畫面用 `use()` 串流）。
 - `src/lib/import/`：xlsx 匯入的純邏輯（解析、範本、合併規劃、payload schema，有測試）。exceljs 只能用 `loadExcelJS()` 動態載入，不要靜態 import。
-- `src/services/ai/`：呼叫 Claude（`server-only`，ADR 0007）。只能由 Server Action 用 `generateWithAi()` 呼叫：它檢查與記錄每人每天的次數，錯誤一律回傳 `aiUnavailable`。輸出用 zod schema 的結構化輸出，schema 不要用 transform／preprocess。沒有 `ANTHROPIC_API_KEY` 時（`getAnthropicApiKey()` 為 null）隱藏 AI 功能。純邏輯（次數上限）在 `src/lib/ai/`。
+- `src/services/ai/`：呼叫 Claude（`server-only`，ADR 0007）。只能由 Server Action 用 `generateWithAi()` 呼叫：它檢查與記錄每人每天的次數，錯誤一律回傳 `aiUnavailable`。輸出用 zod schema 的結構化輸出，schema 不要用 transform／preprocess。沒有 `ANTHROPIC_API_KEY` 時（`getAnthropicApiKey()` 為 null）隱藏 AI 功能。純邏輯（次數上限、提示）在 `src/lib/ai/`。AI 輸出的 schema 寬鬆（不設長度、日期限制），解析後再截斷與檢查（`lib/import/ai-draft.ts`、`lib/trip/ai-adjustment.ts`），丟掉不合規則的列並告訴使用者幾筆，不讓整次付費的結果作廢。Client 端用 `useAiRequest()` 呼叫並更新剩餘次數。
 - `public/sw.js`、`src/app/[locale]/offline/`、`src/lib/offline/`：離線（ADR 0010）。Service Worker 只快取離線頁，只在正式版註冊；離線行為用 `npm run build && npx next start` 測，不要用 dev。
 - `src/lib/dayjs.ts`：已載入 utc / timezone plugin 的 dayjs，專案內一律從這裡 import。
 - `src/proxy.ts`：Next 16 的 proxy（原 middleware）：先跑 next-intl，再在同一個 response 上刷新 Supabase session。

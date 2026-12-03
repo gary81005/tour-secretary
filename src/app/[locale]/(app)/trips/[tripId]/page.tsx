@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { Suspense, ViewTransition } from 'react';
+import { getAiRemaining } from '@/data/ai';
 import { getDayMaps } from '@/data/day-maps';
 import { isTripOwner } from '@/data/members';
-import { getAiRemaining } from '@/data/ai';
 import { getDayItems, getTrip, getTripDays, getTripStays } from '@/data/trips';
 import { resolveSelectedDayIndex } from '@/lib/trip/day-selection';
 import { canMarkDone, nowStay } from '@/lib/trip/progress';

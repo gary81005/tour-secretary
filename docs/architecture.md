@@ -41,9 +41,10 @@
 按鈕（Client Component）
   → src/actions/*.ts                   'use server'：zod 驗證、重新確認登入、組出要給 AI 的資料
   → services/ai/generate.ts            generateWithAi()
-      → ai_usage_today()               今天還能用幾次；用完回傳 aiQuotaExceeded
+      → reserve_ai_usage()             預留一次（同一個人的鎖裡數次數）；用完回傳 aiQuotaExceeded
       → Anthropic API                  claude-opus-5-5，結構化輸出（zod schema），被拒絕時自動改用其他模型
-      → record_ai_usage()              成功才記一筆（只記 token 數）
+      → complete_ai_usage()            成功：補上模型與 token 數（不存內容）
+      → release_ai_usage()             失敗：刪掉預留，不算次數
   → 回傳結果與剩餘次數                  畫面預覽，使用者確認後才走一般的寫入流程
 ```
 
@@ -81,7 +82,8 @@ paste-text-form       貼上的文字
   → PlanPreview + 「套用」             actions/adjustments.ts 的 applyAdjustment()（和 M6 相同，可以復原）
 ```
 
-- 「只能改今天到行程結束」、已完成的項目不能改、一個項目只能出現在一個操作裡，都在 `toAdjustmentProposal()` 檢查；不合規則的操作丟掉並告訴使用者幾個。`applyAdjustment()` 不另外檢查日期（手動工具也用它）。
+- 給 AI 的內容依序是旅伴限制、提醒事項、住宿、每日行程；超過 40,000 字時只給前面的天，沒給的天不能調整。資料包進標籤時用 `lib/ai/tagged.ts`，資料不能提早結束標籤。
+- 「只能改今天到行程結束」、已完成或已跳過的項目不能改、一個項目只能出現在一個操作裡，都在 `toAdjustmentProposal()` 檢查；不合規則的操作丟掉並告訴使用者幾個。`applyAdjustment()` 不另外檢查日期（手動工具也用它）。
 - 新增項目的操作排在最後：取代項目的備案會把同時段後面的項目往後挪、改到 `updated_at`，排在前面會讓之後的操作對不上（40001）。
 
 ## 錯誤怎麼顯示到畫面
@@ -135,7 +137,7 @@ paste-text-form       貼上的文字
 | 落後提醒與臨時調整               | `lib/trip/adjustments.ts`、`actions/adjustments.ts`、`[tripId]/_components/adjust/`                                                       | 0009 |
 | 「現在／下一站」                 | `lib/trip/progress.ts`、`components/itinerary/now-card.tsx`                                                                               | 0010 |
 | 離線                             | `public/sw.js`、`lib/offline/`、`app/[locale]/offline/`                                                                                   | 0010 |
-| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`、`data/ai.ts`、`hooks/use-ai-import.ts`                                                                         | 0007 |
+| AI（次數、呼叫 Claude）          | `services/ai/`、`lib/ai/`、`data/ai.ts`、`hooks/use-ai-request.ts`、`trips/_components/ai-usage-note.tsx`                                 | 0007 |
 | AI 提案（臨時事件）              | `lib/trip/ai-adjustment.ts`、`lib/ai/adjustment-prompt.ts`、`actions/ai-adjustment.ts`、`[tripId]/_components/adjust/ai-adjust-panel.tsx` | 0007 |
 | AI 匯入                          | `lib/import/ai-source.ts`、`ai-draft.ts`、`loaded-file.ts`、`actions/ai-import.ts`、`trips/_components/import/ai-*.tsx`                   | 0007 |
 

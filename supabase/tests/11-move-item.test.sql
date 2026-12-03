@@ -87,6 +87,25 @@ SELECT tests.throws(
                        'day_id', :'d3', 'time_slot', 'noon', 'start_time', '13:00', 'end_time', '12:00')))),
   '23514', '結束時間早於開始時間');
 
+-- 沒有移到別天的項目：復原時不動日期與順序（保留之後手動的拖拉） ------------------------------
+
+SELECT public.apply_trip_adjustment(:'trip_id', jsonb_build_object('ops', jsonb_build_array(
+  jsonb_build_object('op', 'skip', 'item_id', :'x', 'expected_updated_at', (SELECT updated_at FROM versions WHERE id = :'x'))
+))) AS skip_x \gset
+SELECT tests.is(
+  (SELECT (previous_items -> 0) ? 'day_id' OR (previous_items -> 0) ? 'position'
+   FROM public.trip_adjustments WHERE id = :'skip_x'),
+  false, '沒有移到別天：不記日期與順序');
+:as_admin
+UPDATE public.items SET day_id = :'d3', position = 3 WHERE id = :'x';
+:as_owner
+SELECT public.undo_trip_adjustment(:'skip_x');
+SELECT tests.is(
+  (SELECT summary FROM item_rows WHERE id = :'x'), '2027-03-07 morning #3 ---', '復原：取消跳過，留在之後拖過去的那天');
+:as_admin
+UPDATE public.items SET deleted_at = now() WHERE id = :'x';
+:as_owner
+
 -- 原本的那一天被刪除時不能復原 ---------------------------------------------------------------
 
 SELECT public.apply_trip_adjustment(:'trip_id', jsonb_build_object('ops', jsonb_build_array(

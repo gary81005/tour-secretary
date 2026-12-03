@@ -5,10 +5,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { z } from 'zod';
 import type { Database } from '@/types/database';
 import { getAnthropicApiKey } from './env';
-import { getRemainingAiUses, recordAiUsage, type AiFeature } from './usage';
+import { completeAiUse, releaseAiUse, reserveAiUse, type AiFeature, type AiUsage } from './usage';
 
 // 呼叫 Claude 產生結構化資料（ADR 0007「M7 細節」Q3、Q15）。由 Server Action 呼叫：
-// 呼叫前檢查今天的次數，成功後記錄；API 錯誤、逾時、拒絕、到達每月預算上限都回傳 aiUnavailable，不算次數。
+// 呼叫前預留一次（同時送出也不會超過每天的上限），成功後補上 token 數；
+// API 錯誤、逾時、拒絕、到達每月預算上限都回傳 aiUnavailable，並刪掉預留（不算次數）。
 
 const MODEL = 'claude-opus-5-5';
 const MAX_TOKENS = 32000;
@@ -47,10 +48,28 @@ export async function generateWithAi<Schema extends z.ZodType>({
   const apiKey = getAnthropicApiKey();
   if (!apiKey) return { ok: false, error: 'aiUnavailable' };
 
-  const remaining = await getRemainingAiUses(supabase);
-  if (remaining === null) return { ok: false, error: 'aiUnavailable' };
-  if (remaining === 0) return { ok: false, error: 'aiQuotaExceeded' };
+  const reservation = await reserveAiUse(supabase, { tripId, feature });
+  if (!reservation.ok) return reservation;
 
+  const result = await requestStructuredOutput({ apiKey, effort, system, prompt, schema });
+  if (!result) {
+    await releaseAiUse(supabase, reservation.usageId);
+    return { ok: false, error: 'aiUnavailable' };
+  }
+  await completeAiUse(supabase, reservation.usageId, result.usage);
+  return { ok: true, data: result.data, remaining: reservation.remaining };
+}
+
+// 呼叫 Claude；任何失敗（API 錯誤、逾時、拒絕、截斷、不符 schema）都回傳 null。
+async function requestStructuredOutput<Schema extends z.ZodType>({
+  apiKey,
+  effort,
+  system,
+  prompt,
+  schema,
+}: Pick<GenerateOptions<Schema>, 'effort' | 'system' | 'prompt' | 'schema'> & {
+  apiKey: string;
+}): Promise<{ data: z.output<Schema>; usage: AiUsage } | null> {
   const client = new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES });
   let message;
   try {
@@ -68,7 +87,7 @@ export async function generateWithAi<Schema extends z.ZodType>({
       .finalMessage();
   } catch (error) {
     logAiError(error);
-    return { ok: false, error: 'aiUnavailable' };
+    return null;
   }
 
   // refusal：所有模型都拒絕；max_tokens：輸出被截斷，JSON 不完整。
@@ -78,7 +97,7 @@ export async function generateWithAi<Schema extends z.ZodType>({
       message.stop_reason,
       message.stop_details?.category ?? '',
     );
-    return { ok: false, error: 'aiUnavailable' };
+    return null;
   }
   let data: z.output<Schema> | null;
   try {
@@ -86,24 +105,24 @@ export async function generateWithAi<Schema extends z.ZodType>({
     data = message.parsed_output as z.output<Schema> | null;
   } catch (error) {
     logAiError(error);
-    return { ok: false, error: 'aiUnavailable' };
+    return null;
   }
   if (data === null) {
     console.error('AI generation returned no structured output');
-    return { ok: false, error: 'aiUnavailable' };
+    return null;
   }
 
-  await recordAiUsage(supabase, {
-    tripId,
-    feature,
-    // 改用其他模型重跑時，這裡是實際產生結果的模型。
-    model: message.model,
-    inputTokens: message.usage.input_tokens,
-    outputTokens: message.usage.output_tokens,
-    cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-    cacheCreationTokens: message.usage.cache_creation_input_tokens ?? 0,
-  });
-  return { ok: true, data, remaining: remaining - 1 };
+  return {
+    data,
+    usage: {
+      // 改用其他模型重跑時，這裡是實際產生結果的模型。
+      model: message.model,
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
+      cacheCreationTokens: message.usage.cache_creation_input_tokens ?? 0,
+    },
+  };
 }
 
 // 只記錄狀態與 API 的錯誤訊息（例如到達每月預算上限），不記錄送出的內容。

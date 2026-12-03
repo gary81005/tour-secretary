@@ -27,10 +27,6 @@ import { localDate, localTime, resolveTimezone } from './timezones';
 // - AI 只能改今天到行程結束（每一天依自己的時區判斷「今天」）。這裡轉換時檢查，不合規則的操作丟掉並計數。
 // - 項目用 id 的前 8 碼當代號：重新提案時代號不變，AI 看得懂上一次的提案。
 
-// 使用者描述發生什麼事、重新提案時補的意見，各自的字數上限。
-export const MAX_EVENT_LENGTH = 500;
-export const MAX_COMMENT_LENGTH = 500;
-
 // ---------------------------------------------------------------------------
 // AI 的輸出格式（結構化輸出）。和匯入一樣刻意寬鬆，時間格式在轉換時檢查。不要用 transform／preprocess。
 // ---------------------------------------------------------------------------
@@ -100,7 +96,7 @@ export type AdjustmentContext = {
 const REF_LENGTH = 8;
 // 說明、備註只給前面的部分，控制送出的 token 數。
 const DETAIL_MAX_LENGTH = 300;
-// 行程內容的上限（字數）；超過時只給前面的天。
+// 行程內容的上限（字數）；超過時只給前面的天（那些天也不能調整）。
 export const MAX_CONTEXT_LENGTH = 40_000;
 
 function clip(text: string | null, max = DETAIL_MAX_LENGTH): string | null {
@@ -144,76 +140,106 @@ export function buildAdjustmentContext(
     return prefixes.filter((p) => p === prefix).length > 1 ? id : prefix;
   };
 
-  const items = new Map<string, ContextItem>();
-  const lines = [
-    `行程：${trip.name}（${trip.start_date} 到 ${trip.end_date}）`,
-    `現在：${localDate(timezone, now)} ${localTime(timezone, now)}（${timezone}）`,
+  // 旅伴限制、提醒事項、住宿放在前面：行程很長時截掉的是後面的天，不是飲食、行動等限制。
+  // 只給還沒退房的住宿。
+  const stays = snapshot.stays.filter((stay) => stay.check_out >= first.date);
+  const reference = [
+    ...section(
+      '# 旅伴限制',
+      snapshot.constraints.map(
+        (constraint) =>
+          `- ${CONSTRAINT_KIND_LABELS[constraint.kind]}${constraint.subject ? `（${constraint.subject}）` : ''}：${clip(constraint.content)}`,
+      ),
+    ),
+    ...section(
+      '# 提醒事項',
+      snapshot.notes.map(
+        (note) => `- ${note.topic}${note.content ? `：${clip(note.content)}` : ''}`,
+      ),
+    ),
+    ...section(
+      '# 住宿',
+      stays.map(
+        (stay) =>
+          `- ${stay.check_in} → ${stay.check_out}｜${stay.name}｜${STAY_STATUS_LABELS[stay.status]}${stay.note ? `｜${clip(stay.note)}` : ''}`,
+      ),
+    ),
   ];
 
-  const scheduleLines: string[] = ['', '# 每日行程（今天到行程結束；只能調整這些天）'];
-  for (const day of editable) {
-    scheduleLines.push(`## ${day.date}${day.city ? ` ${day.city}` : ''}`);
+  const dayBlocks = editable.map((day) => {
+    const lines = [`## ${day.date}${day.city ? ` ${day.city}` : ''}`];
+    const dayItems: ContextItem[] = [];
     const sorted = sortItems(day.items);
-    if (sorted.length === 0) scheduleLines.push('（沒有項目）');
+    if (sorted.length === 0) lines.push('（沒有項目）');
     for (const item of sorted) {
       const itemRef = refOf(item.id);
-      items.set(itemRef, { ...item, ref: itemRef, day_id: day.id, date: day.date });
+      dayItems.push({ ...item, ref: itemRef, day_id: day.id, date: day.date });
       const status =
         item.done_at !== null ? '已完成' : item.skipped_at !== null ? '沒去（已跳過）' : null;
-      scheduleLines.push(
+      lines.push(
         `- ${[itemRef, timeText(item), CATEGORY_LABELS[item.category], item.title, status, item.replaces_item_id && '備案項目'].filter(Boolean).join('｜')}`,
       );
       const places = item.item_places.map((place) => place.name).join('、');
-      if (places) scheduleLines.push(`  地點：${places}`);
+      if (places) lines.push(`  地點：${places}`);
       const description = clip(item.description);
-      if (description) scheduleLines.push(`  說明：${description}`);
+      if (description) lines.push(`  說明：${description}`);
       for (const fallback of item.fallbacks) {
-        scheduleLines.push(
+        lines.push(
           `  備案：${fallback.condition ? `${clip(fallback.condition)} → ` : ''}${clip(fallback.alternative)}`,
         );
       }
     }
-  }
+    return { day, text: lines.join('\n'), items: dayItems };
+  });
 
-  const current = currentItemId
-    ? [...items.values()].find((item) => item.id === currentItemId)
-    : undefined;
-  if (current) lines.push(`使用者回報狀況時，正在進行：${current.ref}｜${current.title}`);
-
-  // 只給還沒退房的住宿。
-  const stays = snapshot.stays.filter((stay) => stay.check_out >= first.date);
-  const stayLines = stays.map(
-    (stay) =>
-      `- ${stay.check_in} → ${stay.check_out}｜${stay.name}｜${STAY_STATUS_LABELS[stay.status]}${stay.note ? `｜${clip(stay.note)}` : ''}`,
-  );
-  const noteLines = snapshot.notes.map(
-    (note) => `- ${note.topic}${note.content ? `：${clip(note.content)}` : ''}`,
-  );
-  const constraintLines = snapshot.constraints.map(
-    (constraint) =>
-      `- ${CONSTRAINT_KIND_LABELS[constraint.kind]}${constraint.subject ? `（${constraint.subject}）` : ''}：${clip(constraint.content)}`,
-  );
-
-  const sections = [
-    ...lines,
-    ...scheduleLines,
-    ...(stayLines.length > 0 ? ['', '# 住宿', ...stayLines] : []),
-    ...(noteLines.length > 0 ? ['', '# 提醒事項', ...noteLines] : []),
-    ...(constraintLines.length > 0 ? ['', '# 旅伴限制', ...constraintLines] : []),
+  const current = dayBlocks
+    .flatMap((block) => block.items)
+    .find((item) => item.id === currentItemId);
+  const header = [
+    `行程：${trip.name}（${trip.start_date} 到 ${trip.end_date}）`,
+    `現在：${localDate(timezone, now)} ${localTime(timezone, now)}（${timezone}）`,
+    ...(current ? [`使用者回報狀況時，正在進行：${current.ref}｜${current.title}`] : []),
   ];
-  let text = '';
-  for (const line of sections) {
-    const next = text ? `${text}\n${line}` : line;
-    if (next.length > MAX_CONTEXT_LENGTH) break;
-    text = next;
+
+  // 參考資料最多占一半；每日行程整天整天加，放不下的天不給 AI，也不能調整（至少給今天）。
+  let text = appendLines(header.join('\n'), reference, MAX_CONTEXT_LENGTH / 2);
+  // 預留標題的長度（約 60 字）。
+  let length = text.length + 60;
+  const included: typeof dayBlocks = [];
+  for (const block of dayBlocks) {
+    length += block.text.length + 1;
+    if (included.length > 0 && length > MAX_CONTEXT_LENGTH) break;
+    included.push(block);
   }
+  const lastDate = included.at(-1)?.day.date ?? first.date;
+  const range =
+    included.length < dayBlocks.length
+      ? `行程較長，只列出 ${first.date} 到 ${lastDate}`
+      : '今天到行程結束';
+  text += `\n\n# 每日行程（${range}；只能調整這些天）`;
+  for (const block of included) text += `\n${block.text}`;
 
   return {
     text,
     now: { date: localDate(timezone, now), time: localTime(timezone, now), timezone },
-    days: new Map(editable.map((day) => [day.date, day.id])),
-    items,
+    days: new Map(included.map((block) => [block.day.date, block.day.id])),
+    items: new Map(included.flatMap((block) => block.items.map((item) => [item.ref, item]))),
   };
+}
+
+function section(title: string, lines: string[]): string[] {
+  return lines.length > 0 ? ['', title, ...lines] : [];
+}
+
+// 一行一行加到 max 字為止。
+function appendLines(text: string, lines: string[], max: number): string {
+  let result = text;
+  for (const line of lines) {
+    const next = `${result}\n${line}`;
+    if (next.length > max) break;
+    result = next;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -301,7 +327,8 @@ export function toAdjustmentProposal(
       case 'move_item': {
         const item = claim(op.item);
         const dayId = context.days.get(op.date.trim());
-        if (!item || !dayId || item.done_at !== null) {
+        // 跳過的項目移走會取消跳過，預覽看不出來：和改時間、跳過一樣只動還沒處理的項目。
+        if (!item || !dayId || !isPending(item)) {
           dropped++;
           break;
         }
